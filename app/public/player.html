@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Vplay Cloud · 试玩</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="player">
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <strong>Vplay Cloud</strong>
+    <span class="sub" id="pTitle">试玩</span>
+  </div>
+  <div class="badges">
+    <span id="verBadge" class="badge badge--muted">rc</span>
+    <a class="badge badge--link" href="/">回到编辑器</a>
+  </div>
+</header>
+
+<main class="layout layout--single">
+  <section class="panel stage">
+    <div class="stage__head">
+      <h1 id="levelTitle">加载中…</h1>
+      <div class="stage__meta">
+        <span id="sourceTag" class="tag">-</span>
+        <button id="immersiveBtn" class="ghost" type="button">沉浸试玩</button>
+        <button id="restartBtn" class="ghost" type="button">重开</button>
+      </div>
+    </div>
+    <div class="canvasWrap">
+      <div class="canvasBox">
+        <canvas id="game" width="960" height="540" aria-label="游戏画面"></canvas>
+
+        <div id="startOverlay" class="overlay overlay--start" hidden>
+          <div class="overlay__box">
+            <p>准备好了吗？</p>
+            <button id="startBtn" class="primary" type="button">开始游戏</button>
+            <p class="overlay__hint">
+              电脑：<b>← →</b> 移动 · <b>空格</b> 跳<br>
+              手机：用下方 <b>◀ ▶ 跳</b>
+            </p>
+          </div>
+        </div>
+
+        <div id="overlay" class="overlay" hidden>
+          <div class="overlay__box">
+            <p id="overlayText">通关！</p>
+            <button id="overlayBtn" class="primary" type="button">再来一局</button>
+          </div>
+        </div>
+
+      </div>
+      <button id="exitImmersive" class="exitImmersive" type="button" hidden>退出沉浸</button>
+
+      <div id="touchpad" class="touchpad">
+        <button class="tbtn" data-dir="left" type="button" aria-label="向左">◀</button>
+        <button class="tbtn" data-dir="right" type="button" aria-label="向右">▶</button>
+        <button class="tbtn tbtn--jump" data-act="jump" type="button" aria-label="跳跃">跳</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <span>❤️ <b id="lives">-</b></span>
+      <span>⏱ <b id="time">-</b>s</span>
+      <span>🪙 <b id="coins">0</b></span>
+      <span class="hint">← → / A D 移动 · 空格 跳跃</span>
+    </div>
+    <p id="status" class="status"></p>
+  </section>
+</main>
+<script src="/game.js"></script>
+<script src="/touch.js"></script>
+<script src="/player.js"></script>
+</body>
+</html>

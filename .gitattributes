@@ -1,0 +1,7 @@
+# 禁止对执行相关文件做任何行尾转换。
+# Windows 上 git 默认把 LF 转成 CRLF，会破坏 Dockerfile 的续行、也会让
+# release manifest 里的 sha256 对不上（D06 实测 index.html 178816B → 182644B）。
+* -text
+
+*.sh      text eol=lf
+Dockerfile text eol=lf

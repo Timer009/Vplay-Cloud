@@ -1,0 +1,11 @@
+# 构建上下文瘦身：镜像里只需要 app/ 与 package.json
+.git
+.gitignore
+.jobs
+node_modules
+tests
+docs
+deploy
+*.md
+.env
+*.log

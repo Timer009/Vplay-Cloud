@@ -1,0 +1,327 @@
+/* Vplay Cloud — demo UI controller (RC1) */
+(function () {
+  'use strict';
+
+  const el = (id) => document.getElementById(id);
+  const canvas = el('game');
+  const state = { task: 'level', meta: null, busy: false, sampleId: null, level: null };
+
+  const statusEl = el('status');
+  const goBtn = el('goBtn');
+  const overlay = el('overlay');
+  const overlayText = el('overlayText');
+  const startOverlay = el('startOverlay');
+
+  const FIELD_LABEL = {
+    sky: '天空色', ground: '地面色', accent: '强调色',
+    gravity: '重力', moveSpeed: '移动速度', jumpVelocity: '跳跃力',
+    timeLimitSec: '限时(秒)', lives: '生命',
+    platforms: '平台数', coins: '金币数', hazards: '陷阱数',
+  };
+  const KEEP_LABEL = { hazards: '陷阱', coins: '金币', platforms: '平台' };
+
+  const setText = (id, v) => { const e = el(id); if (e) e.textContent = v; };
+
+  function setStatus(msg, kind) {
+    statusEl.textContent = msg || '';
+    statusEl.className = 'status' + (kind ? ' is-' + kind : '');
+  }
+
+  function hud(d) {
+    if (d.lives !== undefined) el('lives').textContent = d.lives;
+    if (d.time !== undefined) el('time').textContent = d.time;
+    if (d.coins !== undefined) el('coins').textContent = d.coins;
+  }
+
+  function showOverlay(text) {
+    overlayText.textContent = text;
+    overlay.hidden = false;
+  }
+
+  function setSource(label, kind) {
+    const tag = el('sourceTag');
+    tag.textContent = label;
+    tag.className = 'tag' + (kind ? ' tag--' + kind : '');
+  }
+
+  function play(level, label, kind) {
+    document.body.classList.add('is-ready');
+    state.level = level;
+    el('levelTitle').textContent = level.title || 'Untitled';
+    setSource(label, kind);
+    overlay.hidden = true;
+    startOverlay.hidden = false;
+    window.VplayGame.mount(canvas, level, {
+      onHud: hud,
+      onPhase: (p) => {
+        if (p === 'ready') document.body.classList.add('is-ready');
+        else { document.body.classList.remove('is-ready'); startOverlay.hidden = true; }
+      },
+      onWin: (t) => showOverlay(t || '通关！'),
+      onLose: (t) => showOverlay(t || '失败'),
+    });
+  }
+
+  function flatten(lv) {
+    const L = lv?.level || {};
+    return {
+      sky: lv?.theme?.sky, ground: lv?.theme?.ground, accent: lv?.theme?.accent,
+      gravity: lv?.physics?.gravity, moveSpeed: lv?.physics?.moveSpeed, jumpVelocity: lv?.physics?.jumpVelocity,
+      timeLimitSec: lv?.rules?.timeLimitSec, lives: lv?.rules?.lives,
+      platforms: (L.platforms || []).length, coins: (L.coins || []).length, hazards: (L.hazards || []).length,
+    };
+  }
+
+  function renderDiff(before, after, adjustments) {
+    const a = flatten(before);
+    const b = flatten(after);
+    const rows = [];
+    for (const k of Object.keys(FIELD_LABEL)) {
+      if (a[k] === undefined || b[k] === undefined) continue;
+      if (String(a[k]) === String(b[k])) continue;
+      rows.push([FIELD_LABEL[k], String(a[k]), String(b[k])]);
+    }
+    const panel = el('diffPanel');
+    const box = el('diffRows');
+    box.innerHTML = '';
+    panel.hidden = false;
+    if (!rows.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = '这次没有可比较的参数变化。';
+      box.appendChild(p);
+    } else {
+      const table = document.createElement('table');
+      table.className = 'diff__table';
+      table.innerHTML = '<thead><tr><th>参数</th><th>修改前</th><th>修改后</th></tr></thead>';
+      const tbody = document.createElement('tbody');
+      for (const [name, from, to] of rows) {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td'); c1.textContent = name;
+        const c2 = document.createElement('td'); c2.textContent = from; c2.className = 'diff__from';
+        const c3 = document.createElement('td'); c3.textContent = to; c3.className = 'diff__to';
+        tr.append(c1, c2, c3);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      box.appendChild(table);
+    }
+
+    const kept = (adjustments || [])
+      .filter((x) => String(x).startsWith('kept:'))
+      .map((x) => KEEP_LABEL[x.slice(5)] || x.slice(5));
+    const keptRow = el('keptRow');
+    if (kept.length) {
+      keptRow.hidden = false;
+      keptRow.textContent = '已按规则保留（你未要求改动）：' + kept.join('、');
+    } else {
+      keptRow.hidden = true;
+      keptRow.textContent = '';
+    }
+  }
+
+  async function getJson(url, opts) {
+    const res = await fetch(url, opts);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `http_${res.status}`);
+    return body;
+  }
+
+  async function boot() {
+    try {
+      const meta = await getJson('/api/meta');
+      state.meta = meta;
+
+      const v = meta.version || 'rc1';
+      setText('verBadge', v);
+      setText('footVer', v);
+
+      const badge = el('modeBadge');
+      if (meta.degraded) {
+        badge.textContent = '降级模式 · 未接模型';
+        badge.className = 'badge badge--warn';
+        el('banner').hidden = false;
+      } else {
+        badge.textContent = 'AI 已接入 · ' + (meta.model || 'openai');
+        badge.className = 'badge badge--ok';
+      }
+      setText('kvMode', meta.mode);
+      setText('kvRate', meta.limits.ratePerMin + ' 次/分钟');
+      setText('kvConc', '2 个任务');
+      setText('kvDaily', (meta.limits.dailyJobsPerOwner || 12) + ' 次');
+
+      const wrap = el('samples');
+      wrap.innerHTML = '';
+      for (const s of meta.samples) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sample';
+        const left = document.createElement('span');
+        const t = document.createElement('b');
+        t.textContent = s.title;
+        const sm = document.createElement('small');
+        sm.textContent = ' · ' + s.tag;
+        left.append(t, sm);
+        const arrow = document.createElement('span');
+        arrow.className = 'sample__go';
+        arrow.textContent = '载入';
+        b.append(left, arrow);
+        b.addEventListener('click', async () => {
+          if (state.busy) return;
+          state.sampleId = s.id;
+          try {
+            const { level } = await getJson('/api/samples/' + s.id);
+            play(level, '预设样例（非 AI 生成）', 'sample');
+            el('diffPanel').hidden = true;
+            setStatus('已载入预设样例，可在此基础上让 AI 修改', 'ok');
+          } catch (e) { setStatus('样例加载失败：' + e.message, 'err'); }
+        });
+        wrap.appendChild(b);
+      }
+
+      const { level } = await getJson('/api/base-level');
+      play(level, '基础关卡（非 AI 生成）', 'base');
+      setStatus('输入一句改动描述，点「生成修改」');
+    } catch (e) {
+      setStatus('初始化失败：' + e.message, 'err');
+      setText('modeBadge', '离线');
+    }
+  }
+
+  el('taskChips').addEventListener('click', (e) => {
+    if (state.busy) return;
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    for (const c of el('taskChips').querySelectorAll('.chip')) c.classList.toggle('is-on', c === b);
+    state.task = b.dataset.task;
+  });
+
+  el('prompt').addEventListener('input', (e) => {
+    el('promptCount').textContent = `${e.target.value.length} / 300`;
+  });
+
+  async function poll(jobId) {
+    const started = Date.now();
+    for (;;) {
+      if (Date.now() - started > 70000) throw new Error('poll_timeout');
+      const job = await getJson('/api/jobs/' + jobId);
+      if (job.status === 'done') return job;
+      if (job.status === 'failed') throw new Error(job.error || 'failed');
+      const pct = job.progress || 0;
+      if (job.status === 'queued') setStatus('排队中（前面还有任务）…', 'busy');
+      else if (pct < 60) setStatus(`正在请求模型… ${pct}%`, 'busy');
+      else setStatus(`模型已返回，正在校验关卡… ${pct}%`, 'busy');
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  }
+
+  function setBusy(v) {
+    state.busy = v;
+    goBtn.disabled = v;
+    goBtn.textContent = v ? '生成中…' : '生成修改';
+    el('prompt').disabled = v;
+    for (const c of el('taskChips').querySelectorAll('.chip')) c.disabled = v;
+  }
+
+  goBtn.addEventListener('click', async () => {
+    if (state.busy) return;                       // 防重复提交
+    const prompt = el('prompt').value.trim();
+    if (prompt.length < 4) { setStatus('请至少写 4 个字', 'err'); return; }
+
+    const baseSnapshot = state.level;
+    setBusy(true);
+    setStatus('提交中…', 'busy');
+    try {
+      const created = await getJson('/api/create', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prompt, taskType: state.task, sampleId: state.sampleId }),
+      });
+      const job = await poll(created.jobId);
+      const label = state.meta?.degraded ? '降级生成（未接模型）' : 'AI 生成';
+      play(job.level, label, 'ai');
+      renderDiff(baseSnapshot, job.level, job.adjustments);
+      const tok = job.tokens ? ` · ${job.tokens} tokens` : '';
+      setStatus(`完成${tok}`, 'ok');
+    } catch (e) {
+      const map = {
+        rate_limited: '请求太快了，请等一分钟再试',
+        global_token_budget: '今日全站额度已用完，请明天再来',
+        global_request_limit: '今日请求次数已达上限',
+        owner_daily_quota: '你今天的使用次数已用完',
+        owner_concurrency: '你已有任务在跑，请等它完成',
+        queue_full: '当前排队已满，请稍后再试',
+        job_timeout: '生成超时，请重试',
+        model_truncated: '模型输出被截断，请把描述写短一点再试',
+        model_bad_json: '模型返回格式异常，请重试',
+        bad_prompt: '描述不合法（4-300 字，不要尖括号）',
+        payload_too_large: '内容过长',
+        poll_timeout: '等待超时，请刷新页面查看结果',
+        ledger_unavailable: '服务正在维护（记账不可用），请稍后再试',
+        ledger_unavailable: '服务正在维护（记账不可用），请稍后再试',
+      };
+      setStatus(map[e.message] || '失败：' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  el('startBtn').addEventListener('click', () => {
+    window.VplayGame.start();
+    startOverlay.hidden = true;
+  });
+
+  el('restartBtn').addEventListener('click', () => {
+    overlay.hidden = true;
+    startOverlay.hidden = false;
+    window.VplayGame.restart();
+  });
+  el('overlayBtn').addEventListener('click', () => {
+    overlay.hidden = true;
+    startOverlay.hidden = false;
+    window.VplayGame.restart();
+  });
+
+  // ── 触控与沉浸模式 ────────────────────────────────────────
+  window.VplayTouch.attach(el('touchpad'), {
+    setInput: (n, on) => window.VplayGame.setInput(n, on),
+    jump: () => window.VplayGame.jump(),
+  });
+
+  // 视口判定用 JS 而不是纯媒体查询：在魔搭 iframe 里，高度由父页面决定，
+  // 媒体查询常常对不上；这里按"矮或宽"直接标记，布局更可靠。
+  function detectViewport() {
+    const h = window.innerHeight || 0;
+    const w = window.innerWidth || 0;
+    const compact = h > 0 && (h < 500 || (w > h * 1.15 && h < 640));
+    document.documentElement.dataset.vp = compact ? 'compact' : 'wide';
+  }
+  detectViewport();
+  window.addEventListener('resize', detectViewport);
+  window.addEventListener('orientationchange', () => setTimeout(detectViewport, 120));
+
+  function setImmersive(on) {
+    document.body.classList.toggle('is-immersive', on);
+    el('exitImmersive').hidden = !on;
+    const ib = el('immersiveBtn');
+    if (ib) ib.textContent = on ? '退出沉浸' : '沉浸试玩';
+    if (on) {
+      // 真全屏只是加分项：不支持或被拒都不影响，CSS 已能把 iframe 铺满
+      try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) {}
+    } else if (document.fullscreenElement) {
+      try { document.exitFullscreen?.().catch(() => {}); } catch (_) {}
+    }
+    setTimeout(detectViewport, 60);
+  }
+  el('immersiveBtn')?.addEventListener('click', () => setImmersive(!document.body.classList.contains('is-immersive')));
+  el('exitImmersive')?.addEventListener('click', () => setImmersive(false));
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && document.body.classList.contains('is-immersive')) {
+      document.body.classList.remove('is-immersive');
+      el('exitImmersive').hidden = true;
+      if (el('immersiveBtn')) el('immersiveBtn').textContent = '沉浸试玩';
+    }
+  });
+
+  boot();
+})();

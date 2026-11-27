@@ -1,0 +1,41 @@
+{
+  "name": "vplay-cloud",
+  "version": "0.3.3-rc4",
+  "private": true,
+  "type": "module",
+  "description": "Vplay Cloud Lite — 用一句自然语言改游戏关卡（受控 AI 关卡编辑，零运行时依赖）",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node app/server.js",
+    "test": "node tests/smoke.mjs && node tests/security.mjs && node tests/isolation.mjs && node tests/level-rules.mjs && node tests/budget.mjs && node tests/provider.mjs && node tests/game-loop.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:security": "node tests/security.mjs",
+    "test:isolation": "node tests/isolation.mjs",
+    "test:provider": "node tests/provider.mjs",
+    "test:game": "node tests/game-loop.mjs",
+    "preflight": "node tools/preflight.mjs",
+    "test:level": "node tests/level-rules.mjs",
+    "test:budget": "node tests/budget.mjs"
+  },
+  "keywords": [
+    "ai",
+    "game",
+    "level-design",
+    "openai-compatible",
+    "nodejs",
+    "zero-dependency",
+    "canvas"
+  ],
+  "author": "Timer009",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Timer009/Vplay-Cloud.git"
+  },
+  "homepage": "https://timer009-vplay-studio.ms.show",
+  "bugs": {
+    "url": "https://github.com/Timer009/Vplay-Cloud/issues"
+  }
+}

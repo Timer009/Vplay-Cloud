@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Vplay Cloud · AI 原生游戏创作演示</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <strong>Vplay Cloud</strong>
+    <span class="sub">AI 原生游戏创作 · 在线演示</span>
+  </div>
+  <div class="badges">
+    <span id="verBadge" class="badge badge--muted">rc</span>
+    <span id="modeBadge" class="badge badge--muted">连接中…</span>
+  </div>
+</header>
+
+<div id="banner" class="banner" hidden>
+  <strong>降级演示</strong>：当前未接入模型，关卡由本地程序生成（仅用于验证部署链路）。
+</div>
+
+<main class="layout">
+  <section class="panel stage">
+    <div class="stage__head">
+      <h1 id="levelTitle">Lumen Run</h1>
+      <div class="stage__meta">
+        <span id="sourceTag" class="tag">基础关卡</span>
+        <button id="immersiveBtn" class="ghost" type="button">沉浸试玩</button>
+        <button id="restartBtn" class="ghost" type="button">重开</button>
+      </div>
+    </div>
+    <div class="canvasWrap">
+      <div class="canvasBox">
+        <canvas id="game" width="960" height="540" aria-label="游戏画面"></canvas>
+
+        <div id="startOverlay" class="overlay overlay--start">
+          <div class="overlay__box">
+            <p id="startTitle">准备好了吗？</p>
+            <button id="startBtn" class="primary" type="button">开始游戏</button>
+            <p class="overlay__hint">
+              电脑：<b>← →</b> 移动 · <b>空格</b> 跳<br>
+              手机：用下方 <b>◀ ▶ 跳</b>
+            </p>
+          </div>
+        </div>
+
+        <div id="overlay" class="overlay" hidden>
+          <div class="overlay__box">
+            <p id="overlayText">通关！</p>
+            <button id="overlayBtn" class="primary" type="button">再来一局</button>
+          </div>
+        </div>
+
+      </div>
+      <button id="exitImmersive" class="exitImmersive" type="button" hidden>退出沉浸</button>
+
+      <div id="touchpad" class="touchpad">
+        <button class="tbtn" data-dir="left" type="button" aria-label="向左">◀</button>
+        <button class="tbtn" data-dir="right" type="button" aria-label="向右">▶</button>
+        <button class="tbtn tbtn--jump" data-act="jump" type="button" aria-label="跳跃">跳</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <span>❤️ <b id="lives">3</b></span>
+      <span>⏱ <b id="time">75</b>s</span>
+      <span>🪙 <b id="coins">0</b></span>
+      <span class="hint" id="hintText">← → / A D 移动 · 空格 跳跃</span>
+    </div>
+
+    <div id="diffPanel" class="diff" hidden>
+      <h3>AI 这次改了什么</h3>
+      <div id="diffRows" class="diff__rows"></div>
+      <div id="keptRow" class="diff__kept" hidden></div>
+    </div>
+  </section>
+
+  <aside class="panel controls">
+    <h2>用一句话改游戏</h2>
+    <p class="muted">模型只输出关卡设计参数，不写代码、不访问文件系统。</p>
+
+    <div class="chips" id="taskChips" role="group" aria-label="任务类型">
+      <button class="chip is-on" data-task="level" type="button">关卡</button>
+      <button class="chip" data-task="physics" type="button">手感</button>
+      <button class="chip" data-task="difficulty" type="button">难度</button>
+      <button class="chip" data-task="theme" type="button">视觉</button>
+    </div>
+
+    <label class="field">
+      <span>描述你想要的改动</span>
+      <textarea id="prompt" rows="3" maxlength="300" placeholder="例：加三段需要连续跳跃的窄平台，终点前放一个高台"></textarea>
+      <small id="promptCount" class="muted">0 / 300</small>
+    </label>
+
+    <button id="goBtn" class="primary" type="button">生成修改</button>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <hr />
+    <h3>样例关卡 <span class="muted">（预置，非 AI 生成）</span></h3>
+    <div id="samples" class="samples"></div>
+
+    <hr />
+    <dl class="kv">
+      <dt>模式</dt><dd id="kvMode">-</dd>
+      <dt>并发上限</dt><dd id="kvConc">-</dd>
+      <dt>每人每日</dt><dd id="kvDaily">-</dd>
+    </dl>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span>基于开源项目 <a href="https://github.com/leigest519/OpenGame" target="_blank" rel="noreferrer noopener">OpenGame</a> (Apache-2.0) 二次开发 · 本页为演示环境 · <span id="footVer">rc</span></span>
+</footer>
+
+<script src="/game.js"></script>
+<script src="/touch.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

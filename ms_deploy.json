@@ -1,0 +1,16 @@
+{
+  "_comment": "示例配置，仅说明如何建一个等价空间；真实部署走 git push + 空间设置，平台不读本文件。线上实际值见 DEPLOY.md 与 VPLAY-CLOUD-RELEASE-MANIFEST.md。AI_PROVIDER 留 mock 是为了让没有 key 的人先跑起来，线上用的是 openai + 密文变量。",
+  "$schema": "https://modelscope.cn/api/v1/studios/deploy_schema.json",
+  "sdk_type": "docker",
+  "resource_configuration": "platform/2v-cpu-8g-mem",
+  "port": 7860,
+  "environment_variables": [
+    { "name": "AI_PROVIDER", "value": "mock" },
+    { "name": "MAX_CONCURRENT_JOBS", "value": "2" },
+    { "name": "RATE_PER_MIN", "value": "6" },
+    { "name": "DAILY_JOBS_PER_OWNER", "value": "8" },
+    { "name": "DAILY_TOKEN_BUDGET", "value": "60000" },
+    { "name": "DAILY_REQUESTS", "value": "100" },
+    { "name": "TRUST_PROXY", "value": "0" }
+  ]
+}

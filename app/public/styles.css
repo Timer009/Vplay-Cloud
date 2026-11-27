@@ -1,0 +1,427 @@
+:root {
+  --bg: #080b14;
+  --panel: #101725;
+  --panel-2: #162033;
+  --line: #24304a;
+  --text: #e8eefc;
+  --muted: #93a0bb;
+  --accent: #4cc9f0;
+  --accent-2: #7cf5c4;
+  --warn: #ffd166;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+/* hidden 属性必须压过 display 规则：.overlay{display:grid} 会覆盖 UA 的 [hidden] */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at 20% -10%, #16233d 0%, var(--bg) 55%) fixed;
+  color: var(--text);
+  font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  min-height: 100%;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 14px 22px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(10, 15, 26, .72);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand strong { letter-spacing: .3px; }
+.brand .sub { color: var(--muted); font-size: 13px; }
+.dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+.badges { display: flex; gap: 8px; }
+
+.badge {
+  font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--muted);
+}
+.badge--ok { color: var(--accent-2); border-color: #1f5a49; background: #0d2a23; }
+.badge--warn { color: var(--warn); border-color: #5a4a1f; background: #2a2410; }
+
+.banner {
+  margin: 0; padding: 10px 22px; font-size: 13.5px;
+  background: #2a2410; color: #ffe6a6; border-bottom: 1px solid #5a4a1f;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  padding: 18px 22px 8px;
+  max-width: 1400px; margin: 0 auto;
+}
+@media (max-width: 980px) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+.panel {
+  background: linear-gradient(180deg, var(--panel) 0%, #0d1420 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+
+.stage__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.stage__head h1 { font-size: 20px; margin: 0 0 8px; letter-spacing: .2px; }
+.stage__meta { display: flex; align-items: center; gap: 8px; }
+
+.tag { font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 2px 9px; }
+.tag--ai { color: #05131a; background: var(--accent-2); border: 1px solid var(--accent-2); font-weight: 700; }
+.tag--sample { color: #cfe0ff; border-color: #3d5480; background: #1a2740; }
+.tag--base { color: #cfe0ff; border-color: #3d5480; background: #1a2740; }
+
+.canvasWrap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #05070d; }
+/* 画布与遮罩的定位容器：遮罩只覆盖画布，绝不覆盖下方的触控区（D13 / CLOUD-M03） */
+.canvasBox { position: relative; display: block; }
+.canvasBox > canvas { display: block; width: 100%; height: auto; }
+canvas { display: block; width: 100%; height: auto; }
+
+.overlay {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(4, 7, 13, .72); backdrop-filter: blur(2px);
+}
+.overlay__box { text-align: center; }
+.overlay__box p { font-size: 22px; margin: 0 0 14px; }
+
+.hud {
+  display: flex; gap: 18px; align-items: center;
+  padding: 10px 4px 2px; color: var(--muted); font-size: 13.5px;
+}
+.hud b { color: var(--text); font-variant-numeric: tabular-nums; }
+.hud .hint { margin-left: auto; }
+
+.controls h2 { font-size: 16px; margin: 0 0 6px; }
+.controls h3 { font-size: 14px; margin: 14px 0 8px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.chip {
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--muted);
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer;
+}
+.chip.is-on { color: #05131a; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+.field { display: block; margin: 8px 0 12px; }
+.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+textarea {
+  width: 100%; resize: vertical; min-height: 78px;
+  background: #0a1220; color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  font: inherit; outline: none;
+}
+textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 201, 240, .12); }
+
+button { font: inherit; cursor: pointer; }
+.primary {
+  width: 100%; padding: 11px 16px; border-radius: 10px; border: 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: #04121a; font-weight: 700;
+}
+.primary:disabled { opacity: .55; cursor: not-allowed; }
+.ghost {
+  background: transparent; color: var(--muted); border: 1px solid var(--line);
+  border-radius: 8px; padding: 5px 12px; font-size: 13px;
+}
+.ghost:hover { color: var(--text); border-color: var(--accent); }
+
+.status { min-height: 22px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.status.is-err { color: #ff8fa3; }
+.status.is-ok { color: var(--accent-2); }
+.status.is-busy { color: var(--accent); }
+
+.samples { display: flex; flex-direction: column; gap: 8px; }
+.sample {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 13px; border: 1px solid #33415f; border-radius: 10px;
+  background: #1b2740; color: var(--text); cursor: pointer; text-align: left;
+  transition: border-color .15s, background .15s;
+}
+.sample:hover { border-color: var(--accent); background: #213050; }
+.sample b { font-weight: 600; font-size: 14px; color: #f2f6ff; }
+.sample small { color: #b9c6e0; font-size: 12px; }
+.sample__go { color: var(--accent); font-size: 12.5px; white-space: nowrap; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+
+.layout--single { grid-template-columns: minmax(0, 1fr); max-width: 1180px; }
+
+.foot {
+  max-width: 1400px; margin: 0 auto; padding: 10px 22px 28px;
+  color: var(--muted); font-size: 12.5px;
+}
+
+/* ───────── RC1：待开始遮罩 / 触控按键 / 参数差异 / 移动端 ───────── */
+
+.overlay--start { background: rgba(4, 7, 13, .55); backdrop-filter: blur(1.5px); }
+.overlay--start .overlay__box { max-width: 460px; padding: 0 18px; }
+.overlay--start .overlay__box p { font-size: 20px; }
+.overlay--start .primary { width: auto; min-width: 180px; padding: 12px 26px; }
+.overlay__hint {
+  margin: 14px 0 0; font-size: 12.5px; line-height: 1.9; color: #b9c6e0;
+}
+.overlay__hint b { color: #fff; }
+
+/* 触控按键：仅触摸设备或窄屏显示 */
+.touchpad { display: none; }
+@media (hover: none), (pointer: coarse), (max-width: 780px) {
+  .touchpad {
+    display: flex; gap: 10px;
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .tbtn {
+    pointer-events: auto;
+    width: 68px; height: 56px; border-radius: 14px;
+    border: 1px solid rgba(120, 160, 220, .45);
+    background: rgba(12, 20, 36, .62);
+    color: #dbe7ff; font-size: 20px; font-weight: 700;
+    backdrop-filter: blur(3px);
+    touch-action: none; user-select: none;
+  }
+  .tbtn.is-down { background: rgba(76, 201, 240, .35); border-color: var(--accent); color: #fff; }
+  .tbtn--jump { width: 84px; background: rgba(76, 201, 240, .22); }
+}
+
+/* 待开始（遮罩显示中）时不需要触控键，避免压住说明文字 */
+body.is-ready .touchpad { display: none; }
+
+@media (max-width: 480px) {
+  .overlay--start .overlay__box p { font-size: 17px; }
+  .overlay__hint { font-size: 11.5px; line-height: 1.7; }
+}
+
+/* 参数差异表 */
+.diff { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.diff h3 { font-size: 13.5px; margin: 0 0 8px; color: var(--text); }
+.diff__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.diff__table th, .diff__table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #1c2740; }
+.diff__table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.diff__from { color: #9fb0cf; text-decoration: line-through; }
+.diff__to { color: var(--accent-2); font-weight: 600; }
+.diff__kept { margin-top: 8px; font-size: 12.5px; color: #b9c6e0; }
+
+/* 移动端：收紧留白，横屏时把画面压进一屏 */
+@media (max-width: 780px) {
+  .topbar { padding: 10px 14px; gap: 10px; flex-wrap: wrap; }
+  .brand .sub { display: none; }
+  .layout { padding: 12px 12px 4px; gap: 12px; }
+  .panel { padding: 12px 13px; }
+  .stage__head h1 { font-size: 17px; }
+  .hud { gap: 12px; font-size: 12.5px; flex-wrap: wrap; }
+  .hud .hint { margin-left: 0; width: 100%; }
+  .foot { padding: 8px 14px 20px; }
+}
+/* 手机横屏：首屏只放「画面 + 触控键」，且都必须在可视区内 */
+@media (max-height: 560px) and (orientation: landscape) {
+  .topbar { padding: 4px 10px; gap: 8px; }
+  .brand .sub { display: none; }
+  .brand strong { font-size: 13px; }
+  .badge { font-size: 10.5px; padding: 2px 7px; }
+  .banner { display: none; }              /* 降级提示改由右上角徽章表达 */
+  .layout { padding: 4px 8px 0; gap: 6px; }
+  .panel { padding: 6px 8px; }
+  .stage__head { margin: 0 0 2px; }
+  .stage__head h1 { font-size: 13px; margin: 0; }
+  .stage__meta .ghost { padding: 3px 9px; font-size: 11.5px; }
+  .stage { position: relative; }
+  .canvasWrap {
+    height: calc(100vh - 92px);
+    min-height: 160px;
+    display: block;
+  }
+  .canvasBox canvas { width: 100%; height: 100%; object-fit: contain; }
+  .canvasBox { height: 100%; }
+  /* HUD 浮在画面左上角，不占纵向空间，也不会被触控键压住 */
+  .hud {
+    position: absolute; left: 12px; top: 34px; z-index: 4;
+    padding: 2px 9px; gap: 12px; font-size: 11.5px;
+    background: rgba(6, 10, 18, .55); border-radius: 8px;
+    backdrop-filter: blur(2px);
+  }
+  .hud .hint { display: none; }
+  .foot { display: none; }
+  .overlay--start .overlay__box p { font-size: 15px; margin-bottom: 5px; }
+  .overlay--start .primary { padding: 7px 16px; min-width: 130px; font-size: 13px; }
+  .overlay__hint { font-size: 10.5px; line-height: 1.5; margin-top: 6px; }
+  /* 触控键固定在视口底部，绝不随内容滚走 */
+  .touchpad { position: fixed; left: 12px; right: 12px; bottom: 8px; z-index: 6; }
+  .tbtn { width: 58px; height: 46px; font-size: 17px; }
+  .tbtn--jump { width: 70px; }
+}
+
+/* ───────── RC3：沉浸试玩 / 紧凑视口 / 触控硬化 ───────── */
+
+/* 长按不弹菜单、不选中文字；但只作用于画面与按键，不碰输入框与正文 */
+canvas, .canvasWrap, .tbtn, .touchpad {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas, .canvasWrap { touch-action: manipulation; }
+.tbtn, .touchpad { touch-action: none; }
+/* 输入框和正文保持默认可选、可粘贴 */
+textarea, input, .diff, .status, .muted, .samples { -webkit-user-select: auto; user-select: auto; }
+
+.touchpad { -webkit-user-drag: none; }
+
+/* JS 判定的紧凑视口（比媒体查询可靠：iframe 高度由父页面决定） */
+[data-vp="compact"] .stage { position: relative; }
+[data-vp="compact"] .topbar { padding: 4px 10px; }
+[data-vp="compact"] .topbar .sub,
+[data-vp="compact"] .banner,
+[data-vp="compact"] .foot { display: none; }
+[data-vp="compact"] .layout { padding: 6px 8px 0; gap: 6px; }
+[data-vp="compact"] .panel { padding: 6px 8px; }
+[data-vp="compact"] .stage__head h1 { font-size: 13px; margin: 0 0 2px; }
+[data-vp="compact"] .canvasWrap { height: calc(100vh - 92px); height: calc(100dvh - 92px); display: block; }
+[data-vp="compact"] .canvasBox { height: 100%; }
+[data-vp="compact"] .canvasBox canvas { width: 100%; height: 100%; object-fit: contain; }
+[data-vp="compact"] .hud {
+  position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 34px; z-index: 4;
+  padding: 2px 9px; gap: 12px; font-size: 11.5px;
+  background: rgba(6, 10, 18, .55); border-radius: 8px; backdrop-filter: blur(2px);
+}
+[data-vp="compact"] .hud .hint { display: none; }
+[data-vp="compact"] .touchpad {
+  position: fixed; z-index: 6;
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+[data-vp="compact"] .tbtn { width: 58px; height: 46px; font-size: 17px; }
+[data-vp="compact"] .tbtn--jump { width: 70px; }
+
+/* 沉浸试玩：铺满 iframe / 视口，只留画面 + HUD + 触控键 */
+body.is-immersive { overflow: hidden; }
+body.is-immersive .topbar,
+body.is-immersive .banner,
+body.is-immersive .foot,
+body.is-immersive .controls,
+body.is-immersive .diff,
+body.is-immersive .stage__head { display: none !important; }
+body.is-immersive .layout { display: block; padding: 0; margin: 0; max-width: none; gap: 0; }
+body.is-immersive .stage {
+  position: fixed; inset: 0; z-index: 3;
+  border: 0; border-radius: 0; padding: 0;
+  background: #05070d;
+  display: flex; flex-direction: column;
+}
+body.is-immersive .canvasWrap {
+  position: relative; flex: 1 1 auto;
+  border: 0; border-radius: 0;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  align-items: center;
+}
+body.is-immersive .canvasBox { flex: 1 1 auto; min-height: 0; width: 100%; }
+body.is-immersive .canvasBox canvas { width: 100%; height: 100%; object-fit: contain; }
+body.is-immersive .hud {
+  position: absolute; z-index: 4;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(10px + env(safe-area-inset-left));
+  padding: 3px 10px; gap: 12px; font-size: 12px;
+  background: rgba(6, 10, 18, .55); border-radius: 8px;
+}
+body.is-immersive .hud .hint { display: none; }
+body.is-immersive .touchpad {
+  position: fixed; display: flex; z-index: 6;
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+body.is-immersive .overlay { border-radius: 0; }
+
+/* 退出沉浸：始终在右上角安全区内 */
+.exitImmersive {
+  position: fixed; z-index: 7;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  padding: 6px 12px; font-size: 12px; font-weight: 600;
+  border-radius: 999px; border: 1px solid rgba(120,160,220,.5);
+  background: rgba(12, 20, 36, .78); color: #dbe7ff;
+  backdrop-filter: blur(3px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 沉浸模式下即便处于"待开始"，触控键也不需要显示 */
+body.is-immersive.is-ready .touchpad { display: none; }
+
+/* 竖屏沉浸：16:9 的游戏在竖屏里必然上下留白，给一句提示而不是硬拉伸 */
+@media (orientation: portrait) {
+  body.is-immersive .canvasWrap::after {
+    content: "把手机横过来，画面更大";
+    position: absolute;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%);
+    font-size: 12px; letter-spacing: .5px;
+    color: #8fa2c4; white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+/* ───────── RC4：窄屏竖屏独立触控区（CLOUD-M03）─────────
+   竖屏 390×844 视口高 844，不满足紧凑判定，走的是桌面布局；
+   桌面布局里 .touchpad 是 .canvasWrap 的绝对定位子元素，会浮在画布上，
+   把角色跑动的底部区域盖住（实测重叠 56px ≈ 画面 30%）。
+   这里把 .canvasWrap 变成纵向两段：上=画布(canvasBox，自带框与圆角)，
+   下=触控区(流内，独占一行)。两者物理分离，不可能再重叠。
+   限定 portrait + max-width:780px，横屏与桌面完全不受影响。 */
+@media (max-width: 780px) and (orientation: portrait) {
+  body:not(.is-immersive) .canvasWrap {
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  body:not(.is-immersive) .canvasBox {
+    flex: 0 0 auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #05070d;
+  }
+  /* 从浮层改为流内：static 后 left/right/bottom 失效，不再压画布 */
+  body:not(.is-immersive) .canvasWrap > .touchpad {
+    position: static;
+    order: 3;
+    margin: 8px 2px 0;
+  }
+  /* 390 宽下标题与两个按钮挤在一行会被拆字（"沉浸试/玩"），改为上下两行 */
+  body:not(.is-immersive) .stage__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  body:not(.is-immersive) .stage__head h1 { margin: 0; }
+  body:not(.is-immersive) .stage__meta { flex-wrap: wrap; }
+  body:not(.is-immersive) .stage__meta .ghost { white-space: nowrap; }
+  body:not(.is-immersive) .stage__meta .tag { white-space: nowrap; }
+}
+
+/* ───────── RC4：桌面沉浸模式不再显示触控键 ─────────
+   body.is-immersive .touchpad{display:flex} 无条件覆盖了
+   .touchpad{display:none}，导致桌面沉浸时画面左下多出 ◀ ▶ 跳。
+   有精确指针(hover:hover + pointer:fine)的设备走键盘，不需要屏幕按键。 */
+@media (hover: hover) and (pointer: fine) {
+  body.is-immersive .touchpad { display: none; }
+}
