@@ -25,9 +25,11 @@
           || window.matchMedia('(hover: none)').matches;
       }
       var sw = (window.screen && window.screen.width) || 0;
-      var narrow = vp === 'narrow' || (vp !== 'wide' && coarse && sw > 0 && sw < 1280);
+      // 800 是 Chrome 在无法获知真实屏宽时的默认值（嵌套 iframe 常见），按未知处理
+      var unknownScreen = (sw === 0 || sw === 800);
+      var narrow = vp === 'narrow' || (vp !== 'wide' && coarse && (unknownScreen || sw < 1280));
       if (narrow) {
-        var w = (sw > 0 && sw < 1280) ? sw : 390;
+        var w = (!unknownScreen && sw > 0 && sw < 1280) ? sw : (unknownScreen ? 430 : 390);
         de.style.setProperty('--vp-narrow-w', w + 'px');
         de.classList.add('vp-narrow');
       } else {
