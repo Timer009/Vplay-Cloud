@@ -476,3 +476,32 @@ html.vp-narrow body.is-immersive .layout { padding: 0; }
     width: calc(var(--vp-narrow-w) - 16px);
   }
 }
+/* D-FINAL-08：竖屏沉浸留白优化（轻量，不改游戏纵横比）
+   16:9 画面在 390×844 竖屏里必然上下留黑。这里把"画面 + 提示"作为一组垂直居中，
+   让留白均分到上下、并贴近触控区，避免出现"上半屏画面 + 半屏黑洞 + 底部按键"的断裂感。 */
+@media (orientation: portrait) {
+  html.vp-narrow body.is-immersive .canvasWrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  html.vp-narrow body.is-immersive .canvasBox {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  html.vp-narrow body.is-immersive .canvasBox canvas {
+    width: 100%;
+    height: auto;
+    max-height: 62vh;
+    object-fit: contain;
+  }
+  html.vp-narrow body.is-immersive .canvasWrap::after {
+    position: static;
+    transform: none;
+    margin-top: 12px;
+    bottom: auto;
+    left: auto;
+  }
+}

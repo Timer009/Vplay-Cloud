@@ -16,6 +16,33 @@
   const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'thrust', w: 'thrust', ' ': 'thrust' };
   let state, frame;
 
+  /* D-FINAL-08：出生点在安全范围内随机（保持 vx/vy/angle/fuel 与物理不变）。
+     - 只在着陆台左右各 140px 的窗口内取 X，Y 在 [74, 140] 取；
+     - 用 mulberry32 做可复现随机：level.spawnSeed 固定基种子，runIndex 每局递增，
+       因此同一 seed 的第 n 局位置固定，便于回归测试；未给 seed 时用时间随机；
+     - 位置只影响初始 x/y，不改变速度、角度、燃料与着陆判定。 */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function spawnFor(level, left, right, runIndex) {
+    const seedBase = Number.isFinite(level.spawnSeed) ? Number(level.spawnSeed) : (state.seedBase | 0);
+    const rnd = mulberry32((seedBase ^ Math.imul(runIndex + 1, 2654435761)) >>> 0);
+    // 水平窗取平台半宽的 35%（上限 120px）：既有可见变化，又保证垂直下降能落在台上
+    const spread = Math.min(120, level.padWidth * 0.35);
+    // 以着陆台中心为基准摆动（而不是从台边向外扩），确保出发点始终在台面上方
+    const lo = Math.max(64, Math.min(W - 64, CENTER - spread));
+    const hi = Math.max(lo, Math.min(W - 64, CENTER + spread));
+    const x = lo + rnd() * Math.max(1, hi - lo);
+    const y = 74 + rnd() * 66;
+    return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  }
+
   function mount(canvas, level, cb) {
     stop();
     const left = CENTER - level.padWidth / 2;
@@ -27,7 +54,8 @@
       ...heights.slice(3).map((y, i) => [right + (W - right) * (i + 1) / 4, y]),
     ];
     const listeners = new AbortController();
-    state = { canvas, ctx: canvas.getContext('2d'), level, cb, left, right, ground, listeners };
+    state = { canvas, ctx: canvas.getContext('2d'), level, cb, left, right, ground, listeners,
+      seedBase: (Math.floor(performance.now() * 1000) ^ 0x9e3779b9) | 0, runIndex: 0 };
     const keyboard = (event, down) => {
       const key = event.key.toLowerCase();
       if (!Object.hasOwn(KEYS, key)) return;
@@ -63,8 +91,10 @@
 
   function restart() {
     if (!state) return;
+    const spawn = spawnFor(state.level, state.left, state.right, state.runIndex++);
+    state.spawn = spawn;
     Object.assign(state, {
-      ship: { x: CENTER - 24, y: 108, vx: 0, vy: 0, angle: 0, fuel: state.level.fuel },
+      ship: { x: spawn.x, y: spawn.y, vx: 0, vy: 0, angle: 0, fuel: state.level.fuel },
       phase: 'ready', keys: new Set(), touch: new Set(), firing: false,
     });
     state.cb.onPhase?.('ready');
@@ -230,5 +260,15 @@
     ctx.restore();
   }
 
-  window.VplaySpace = { mount, stop, start, restart, setInput };
+  window.VplaySpace = {
+    mount, stop, start, restart, setInput,
+    lastSpawn: () => (state && state.spawn) || null,
+    // 只读遥测，供自动化测试与调试使用（不参与游戏逻辑）
+    telemetry: () => (state ? {
+      phase: state.phase, x: state.ship.x, y: state.ship.y,
+      vx: state.ship.vx, vy: state.ship.vy, angle: state.ship.angle, fuel: state.ship.fuel,
+      spawn: state.spawn || null,
+      level: state.level ? { padWidth: state.level.padWidth, visual: state.level.visual, difficulty: state.level.difficulty, gravity: state.level.gravity, wind: state.level.wind } : null,
+    } : null),
+  };
 })();
