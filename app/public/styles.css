@@ -430,3 +430,49 @@ body.is-immersive.is-ready .touchpad { display: none; }
 #feedbackBtn { margin-top: 10px; }
 body.is-immersive #feedbackBtn { display: none; }
 #game:focus { outline: none; }
+/* ───────── D-FINAL-06：真机窄屏适配（平台外壳 iframe 固定 1280 宽） ─────────
+   问题：魔搭 H5 外壳把应用放进固定 1280px 宽的 iframe，真机 390/844 视口只能看到左侧一条，
+        画面被裁切、触控键落在视野外。
+   方案：不触碰跨域父级（无法改 iframe 尺寸），改为在应用自己这一侧把内容收进"设备宽度"列：
+        html.vp-narrow 由 viewport-mode.js 按「粗指针 + screen.width < 1280」判定后添加。
+   这样 1280 宽的 iframe 里只渲染一列设备宽度的界面，父级可视区正好显示这一列，不再需要横向滚动。
+   桌面（精确指针、屏宽 ≥ 1280）不加该 class，布局与现状完全一致。 */
+html.vp-narrow { --vp-narrow-w: 390px; }
+html.vp-narrow body {
+  width: var(--vp-narrow-w);
+  max-width: var(--vp-narrow-w);
+  margin: 0;
+  overflow-x: hidden;
+}
+html.vp-narrow .topbar { padding: 8px 10px; gap: 8px; }
+html.vp-narrow .topbar .sub { display: none; }
+html.vp-narrow .layout {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
+  gap: 10px;
+  padding: 8px 10px 82px;
+}
+html.vp-narrow .panel { padding: 10px 10px 12px; }
+html.vp-narrow .stage__head { flex-wrap: wrap; gap: 6px; align-items: center; }
+html.vp-narrow .stage__head h1 { font-size: 17px; margin: 0; }
+html.vp-narrow .stage__meta { flex-wrap: wrap; gap: 6px; }
+html.vp-narrow .stage__meta .ghost,
+html.vp-narrow .stage__meta .tag { white-space: nowrap; font-size: 12px; }
+html.vp-narrow .canvasWrap { border-radius: 10px; }
+html.vp-narrow #prompt { font-size: 15px; }
+html.vp-narrow .touchpad { left: 8px; right: 8px; bottom: 8px; }
+html.vp-narrow .touchpad .tbtn { width: 64px; height: 52px; }
+html.vp-narrow .touchpad .tbtn--jump { width: 78px; }
+/* 沉浸模式下顶栏/侧栏收起，画布占满设备宽度 */
+html.vp-narrow body.is-immersive { width: var(--vp-narrow-w); }
+html.vp-narrow body.is-immersive .layout { padding: 0; }
+
+/* D-FINAL-06 补充：横屏时 .touchpad 走 position:fixed，参照的是 iframe 视口（1280），
+   在窄屏模式下会撑到 1256 宽。这里把它收回设备宽度列内。 */
+@media (max-height: 560px) and (orientation: landscape) {
+  html.vp-narrow .touchpad {
+    right: auto;
+    left: 8px;
+    width: calc(var(--vp-narrow-w) - 16px);
+  }
+}
