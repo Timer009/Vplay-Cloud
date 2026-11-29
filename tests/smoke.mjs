@@ -104,7 +104,7 @@ try {
   // 8. 播放页
   const play = await rawRequest(PORT, `/play/${cb.jobId}`);
   check('GET /play/<id> = 200 html', play.status === 200 && /text\/html/.test(play.headers['content-type'] || ''));
-  check('播放页加载 player.js 且不内联脚本', /src="\/player\.js"/.test(play.body) && !/<script>[^<]/.test(play.body));
+  check('播放页加载 player.js 且不内联脚本', /src="\/player\.js(?:\?v=[\w.-]+)?"/.test(play.body) && !/<script>[^<]/.test(play.body));
   const pj = await rawRequest(PORT, '/player.js');
   check('player.js 可访问', pj.status === 200);
 

@@ -31,7 +31,9 @@
     const onKey = (e, down) => {
       const k = e.key.toLowerCase();
       if (['arrowleft', 'arrowright', ' ', 'a', 'd', 'w', 'arrowup'].includes(k)) {
-        e.preventDefault();
+        if (down && (state.phase !== 'running' ||
+          e.target?.closest?.('textarea,input,select,button,[contenteditable]'))) return;
+        if (down) e.preventDefault();
         state.keys[k] = down;
         if (down && (k === ' ' || k === 'w' || k === 'arrowup')) state.wantJump = true;
       }

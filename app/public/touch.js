@@ -21,9 +21,11 @@
     const releaseOne = (pointerId) => {
       const rec = active.get(pointerId);
       if (!rec) return;
-      if (rec.dir) api.setInput(rec.dir, false);
-      rec.btn.classList.remove('is-down');
       active.delete(pointerId);
+      if (![...active.values()].some(({ btn }) => btn === rec.btn)) {
+        if (rec.dir) api.setInput(rec.dir, false);
+        rec.btn.classList.remove('is-down');
+      }
       try { rec.btn.releasePointerCapture(pointerId); } catch (_) { /* noop */ }
     };
 
@@ -32,6 +34,7 @@
       // 双保险：即便记录的 pointerId 丢了，也把方向键清零
       api.setInput('left', false);
       api.setInput('right', false);
+      api.setInput('thrust', false);
       for (const b of pad.querySelectorAll('.tbtn')) b.classList.remove('is-down');
     }
 

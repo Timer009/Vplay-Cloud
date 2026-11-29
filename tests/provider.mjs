@@ -23,6 +23,15 @@ const stub = http.createServer((req, res) => {
       res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":{"message":"response_format is not supported by this model"}}');
       return;
     }
+    if (stubMode === 'space' || stubMode === 'space-invalid') {
+      const patch = stubMode === 'space-invalid' ? { thrust: 0 } :
+        { gravity: 29, thrust: 145, fuel: 110, wind: -4, padWidth: 320,
+          terrain: 'ridge', visual: 'mars', difficulty: 'expert', template: 'lumen' };
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify(patch) } }], usage: { total_tokens: 400 },
+      }));
+      return;
+    }
     const truncated = stubMode === 'trunc' && callCount === 1;
     const content = truncated
       ? '{"level":{"platforms":[[0,520,900,60],[980,470,'
@@ -102,6 +111,29 @@ try {
   check('非法 JSON → model_bad_json', j3.status === 'failed' && j3.error === 'model_bad_json', `${j3.status}/${j3.error}`);
   check('失败调用也记账（两次调用 2400 tokens 不白扔）', j3.tokens === 2400, 'tokens=' + j3.tokens);
   check('失败调用也记账（两次调用 2400 tokens 不白扔）', j3.tokens === 2400, 'tokens=' + j3.tokens);
+
+  const spaceRequest = { prompt: '降低航天着陆重力并改用火星地形', template: 'space' };
+  stubMode = 'space';
+  const space = await poll(JSON.parse((await S.post('/api/create', spaceRequest)).body).jobId);
+  check('航天任务使用专门 schema 与航天基线', /padWidth/.test(lastBody.messages[0].content)
+    && lastBody.messages[1].content.includes('"template":"space"'));
+  check('航天 JSON 通过校验并应用八个参数，模板标识受保护', space.status === 'done'
+    && JSON.stringify(space.level) === JSON.stringify({
+      template: 'space', title: '航天着陆 · 静海', gravity: 29, thrust: 145, fuel: 110,
+      wind: -4, padWidth: 320, terrain: 'ridge', visual: 'mars', difficulty: 'expert',
+    }));
+  check('航天任务走同一 token 结算', space.tokens === 400);
+  const revision = { ...spaceRequest, baseJobId: space.id };
+  check('其他会话不能用该任务继续修正', (await session(PORT).post('/api/create', revision)).status === 409);
+  check('继续修正拒绝跨模板基线', (await S.post('/api/create', { ...revision, template: 'lumen' })).status === 409);
+  const edited = await poll(JSON.parse((await S.post('/api/create', revision)).body).jobId);
+  check('继续修正以当前航天版本发给模型', edited.status === 'done'
+    && lastBody.messages[1].content.includes('"gravity":29'));
+  stubMode = 'space-invalid';
+  const invalid = await poll(JSON.parse((await S.post('/api/create', revision)).body).jobId);
+  check('拒绝超出范围的推力并保留模型消耗', invalid.status === 'failed'
+    && invalid.error === 'invalid_space_patch: thrust' && invalid.tokens === 400);
+  check('无效航天产物不可公开试玩', (await S.get('/api/public/' + invalid.id)).status === 404);
 
   const ok = summary('PROVIDER');
   await srv.stop(); stub.close();

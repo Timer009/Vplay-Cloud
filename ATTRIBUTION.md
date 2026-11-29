@@ -70,3 +70,7 @@
 - [x] 演示素材不含第三方 IP（漫威/星战等）
 - [x] 无 `NOTICE` 义务（上游无 NOTICE）
 - [ ] 若并入上游源码 → 需补"已修改文件清单"并保留文件头
+
+## F01 航天着陆
+
+玩法参考 [Spacer / Vector Lander](https://github.com/Timer009/Spacer) 的持续推力、惯性和着陆判定。Cloud 模板使用独立 Canvas 实现，未引入 Spacer 源码或资源。

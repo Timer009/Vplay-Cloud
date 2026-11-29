@@ -18,6 +18,7 @@ import { loadConfig } from './lib/config.js';
 import { createProvider } from './lib/provider.js';
 import { JobRunner } from './lib/jobs.js';
 import { DEFAULT_LEVEL, RANGES } from './lib/level.js';
+import { SPACE_LEVEL } from './lib/space.js';
 
 const cfg = loadConfig();
 const provider = createProvider(cfg);
@@ -227,7 +228,7 @@ const server = http.createServer(async (req, res) => {
       json(res, 200, { level: lv, source: 'sample' }); return;
     }
     if (req.method === 'GET' && p === '/api/base-level') {
-      json(res, 200, { level: DEFAULT_LEVEL }); return;
+      json(res, 200, { level: url.searchParams.get('template') === 'space' ? SPACE_LEVEL : DEFAULT_LEVEL }); return;
     }
 
     // ---- create a job (the only mutating endpoint) ----
@@ -241,8 +242,21 @@ const server = http.createServer(async (req, res) => {
       if (prompt.length < 4 || prompt.length > 300) { json(res, 400, { error: 'bad_prompt', hint: '4-300 chars' }); return; }
       if (/[<>]/.test(prompt)) { json(res, 400, { error: 'bad_prompt', hint: 'no angle brackets' }); return; }
 
-      const base = body.sampleId ? (await loadSample(String(body.sampleId))) || DEFAULT_LEVEL : DEFAULT_LEVEL;
       const owner = ownerId(req, res);
+      if (body.template !== undefined && !['space', 'lumen'].includes(body.template)) {
+        json(res, 400, { error: 'bad_template' }); return;
+      }
+      const isSpace = body.template === 'space';
+      let base;
+      if (body.baseJobId !== undefined && body.baseJobId !== null) {
+        const prior = typeof body.baseJobId === 'string' && runner.getForOwner(body.baseJobId, owner);
+        if (prior?.status !== 'done' || (prior.level.template === 'space') !== isSpace) {
+          json(res, 409, { error: 'base_unavailable' }); return;
+        }
+        base = prior.level;
+      } else {
+        base = isSpace ? SPACE_LEVEL : (await loadSample(String(body.sampleId || ''))) || DEFAULT_LEVEL;
+      }
       const out = await runner.submit({ prompt, taskType, base, owner, ip: clientIp(req) });
       if (out.error) { json(res, out.status, { error: out.error }); return; }
       json(res, 202, { jobId: out.job.id, status: out.job.status }); return;

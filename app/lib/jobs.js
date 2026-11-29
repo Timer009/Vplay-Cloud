@@ -12,7 +12,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { applyPatchDetailed, validateLevel } from './level.js';
-import { SYSTEM_PROMPT } from './provider.js';
+import { systemPromptFor } from './provider.js';
+import { applySpacePatch } from './space.js';
 
 const STATUS = { QUEUED: 'queued', RUNNING: 'running', DONE: 'done', FAILED: 'failed' };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -183,7 +184,7 @@ export class JobRunner {
     }
     // 最坏情况 = 两次调用（首次 + 一次修复重试）的输入 + 各自输出上限
     // 第二次调用的修复提示比首次多一段说明（实测约 60~80 tokens），按 200 留余量
-    const charge = 2 * estimateInputTokens(SYSTEM_PROMPT, JSON.stringify(base), prompt)
+    const charge = 2 * estimateInputTokens(systemPromptFor(base), JSON.stringify(base), prompt)
       + this.cfg.maxTokensPerJob + this.retryCap + 200;
 
     const q = this.checkQuota(owner, ip, charge);
@@ -191,7 +192,7 @@ export class JobRunner {
 
     const id = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
     const job = {
-      id, owner, status: STATUS.QUEUED, taskType, prompt: prompt.slice(0, 200),
+      id, owner, status: STATUS.QUEUED, taskType, prompt,
       createdAt: Date.now(), startedAt: null, finishedAt: null,
       error: null, tokens: 0, level: null, progress: 0, bytes: 0, adjustments: [],
       charge, chargeDay: this.state.day,
@@ -246,10 +247,11 @@ export class JobRunner {
       job.tokens = tokens;
 
       job.progress = 75;
-      const merged = applyPatchDetailed(base, patch, { prompt: job.prompt });
+      const isSpace = base.template === 'space';
+      const merged = isSpace ? applySpacePatch(base, patch) : applyPatchDetailed(base, patch, { prompt: job.prompt });
       const level = merged.level;
       job.adjustments = merged.adjustments;
-      const errs = validateLevel(level);
+      const errs = isSpace ? [] : validateLevel(level);
       if (errs.length) throw new Error(`invalid_level: ${errs.join(',')}`);
 
       const payload = JSON.stringify(level);

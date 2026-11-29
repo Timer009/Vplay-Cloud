@@ -1,6 +1,6 @@
 {
   "name": "vplay-cloud",
-  "version": "0.3.3-rc4",
+  "version": "0.4.0-f01.1",
   "private": true,
   "type": "module",
   "description": "Vplay Cloud Lite — 用一句自然语言改游戏关卡（受控 AI 关卡编辑，零运行时依赖）",

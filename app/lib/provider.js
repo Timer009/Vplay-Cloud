@@ -1,3 +1,5 @@
+import { SPACE_PROMPT, mockSpacePatch } from './space.js';
+
 /**
  * Model provider abstraction.
  * - "openai" : any OpenAI-compatible /chat/completions endpoint (vLLM, SGLang, Ollama, ModelScope API-Inference)
@@ -100,15 +102,19 @@ function mockPatch(prompt, taskType) {
   return patch;
 }
 
+export const systemPromptFor = (base) => base.template === 'space' ? SPACE_PROMPT : SYSTEM_PROMPT;
+
 export function createProvider(cfg) {
   const mode = cfg.provider;
 
   async function callOpenAI({ prompt, taskType, base, signal, maxTokens, retryCap }) {
+    const systemPrompt = systemPromptFor(base);
+    const taskHint = base.template === 'space' ? '' : TASK_HINT[taskType] || '';
     const messages = [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: systemPrompt },
       {
         role: 'user',
-        content: `Current level JSON:\n${JSON.stringify(base)}\n\nTask type: ${taskType}. ${TASK_HINT[taskType] || ''}\nRequest: ${prompt}\n\nReturn the JSON patch.`,
+        content: `Current level JSON:\n${JSON.stringify(base)}\n\nTask type: ${taskType}. ${taskHint}\nRequest: ${prompt}\n\nReturn the JSON patch.`,
       },
     ];
 
@@ -153,12 +159,12 @@ export function createProvider(cfg) {
       // 或夹带说明文字。只修一次：要求「最小 patch」，并放宽输出上限。
       if (!patch) {
         const repair = [
-          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'system', content: systemPrompt },
           {
             role: 'user',
             content: `Current level JSON:\n${JSON.stringify(base)}\n\nTask type: ${taskType}. Request: ${prompt}\n\n`
               + 'Return a MINIMAL JSON patch: include ONLY the fields you actually change. '
-              + 'Do not repeat unchanged platforms/coins/hazards arrays. No prose, JSON only.',
+              + 'Omit unchanged values. No prose, JSON only.',
           },
         ];
         const cap = retryCap || Math.min(2400, Math.max(maxTokens * 2, 1600));
@@ -189,7 +195,7 @@ export function createProvider(cfg) {
       if (mode === 'mock') {
         await new Promise((r) => setTimeout(r, 350));
         if (signal.aborted) throw new Error('job_timeout');
-        return { patch: mockPatch(prompt, taskType), tokens: 0 };
+        return { patch: (base.template === 'space' ? mockSpacePatch(taskType, base) : mockPatch(prompt, taskType)), tokens: 0 };
       }
       return callOpenAI({ prompt, taskType, base, signal, maxTokens, retryCap });
     },

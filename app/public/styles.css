@@ -425,3 +425,8 @@ body.is-immersive.is-ready .touchpad { display: none; }
 @media (hover: hover) and (pointer: fine) {
   body.is-immersive .touchpad { display: none; }
 }
+
+#template { background: var(--panel); color: var(--text); }
+#feedbackBtn { margin-top: 10px; }
+body.is-immersive #feedbackBtn { display: none; }
+#game:focus { outline: none; }

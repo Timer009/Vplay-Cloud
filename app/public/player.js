@@ -2,36 +2,35 @@
 (function () {
   'use strict';
   const el = (id) => document.getElementById(id);
-  const canvas = el('game');
+  const preview = window.VplayPreview;
   const statusEl = el('status');
   const overlay = el('overlay');
   const startOverlay = el('startOverlay');
-
-  function hud(d) {
-    if (d.lives !== undefined) el('lives').textContent = d.lives;
-    if (d.time !== undefined) el('time').textContent = d.time;
-    if (d.coins !== undefined) el('coins').textContent = d.coins;
-  }
 
   function play(level) {
     document.body.classList.add('is-ready');
     el('levelTitle').textContent = level.title || 'Untitled';
     overlay.hidden = true;
     startOverlay.hidden = false;
-    window.VplayGame.mount(canvas, level, {
-      onHud: hud,
+    preview.mount(level, {
       onPhase: (p) => {
-        if (p === 'ready') document.body.classList.add('is-ready');
-        else { document.body.classList.remove('is-ready'); startOverlay.hidden = true; }
+        const ready = p === 'ready';
+        document.body.classList.toggle('is-ready', ready);
+        startOverlay.hidden = !ready;
+        statusEl.textContent = ready ? '点「开始游戏」进入试玩' : '';
       },
       onWin: (t) => { el('overlayText').textContent = t || '通关！'; overlay.hidden = false; },
       onLose: (t) => { el('overlayText').textContent = t || '失败'; overlay.hidden = false; },
     });
   }
 
-  fetch('/api/meta')
+  const meta = fetch('/api/meta')
     .then((r) => r.json())
-    .then((m) => { el('verBadge').textContent = m.version || 'rc'; })
+    .then((m) => {
+      el('verBadge').textContent = m.version || 'rc';
+      el('modeBadge').textContent = m.degraded ? '降级模式 · 未接模型' : '模型 · ' + m.model;
+      return m;
+    })
     .catch(() => {});
 
   const m = location.pathname.match(/^\/play\/([a-z0-9-]{1,32})$/);
@@ -40,39 +39,35 @@
   } else {
     fetch('/api/public/' + m[1])
       .then((r) => r.json().then((b) => ({ ok: r.ok, b })))
-      .then(({ ok, b }) => {
+      .then(async ({ ok, b }) => {
         if (!ok || b.status !== 'done') {
           statusEl.textContent = ok ? `该关卡不可用（状态：${b.status}）` : '找不到该关卡（可能已过期）';
           return;
         }
-        el('sourceTag').textContent = 'AI 生成';
+        const config = await meta;
+        el('sourceTag').textContent = config?.degraded ? '降级生成' : config ? 'AI 生成' : '生成关卡';
         el('sourceTag').className = 'tag tag--ai';
-        statusEl.textContent = '点「开始游戏」后计时开始';
         play(b.level);
       })
       .catch(() => { statusEl.textContent = '加载失败'; });
   }
 
   el('startBtn').addEventListener('click', () => {
-    window.VplayGame.start();
+    preview.start();
     startOverlay.hidden = true;
   });
   el('restartBtn').addEventListener('click', () => {
     overlay.hidden = true;
     startOverlay.hidden = false;
-    window.VplayGame.restart();
+    preview.restart();
   });
   el('overlayBtn').addEventListener('click', () => {
     overlay.hidden = true;
     startOverlay.hidden = false;
-    window.VplayGame.restart();
+    preview.restart();
   });
 
   // ── 触控与沉浸模式 ────────────────────────────────────────
-  window.VplayTouch.attach(el('touchpad'), {
-    setInput: (n, on) => window.VplayGame.setInput(n, on),
-    jump: () => window.VplayGame.jump(),
-  });
 
   // 视口判定用 JS 而不是纯媒体查询：在魔搭 iframe 里，高度由父页面决定，
   // 媒体查询常常对不上；这里按"矮或宽"直接标记，布局更可靠。

@@ -3,8 +3,8 @@
   'use strict';
 
   const el = (id) => document.getElementById(id);
-  const canvas = el('game');
-  const state = { task: 'level', meta: null, busy: false, sampleId: null, level: null };
+  const preview = window.VplayPreview;
+  const state = { task: 'level', meta: null, busy: false, sampleId: null, level: null, baseJobId: null, result: '' };
 
   const statusEl = el('status');
   const goBtn = el('goBtn');
@@ -13,6 +13,8 @@
   const startOverlay = el('startOverlay');
 
   const FIELD_LABEL = {
+    thrust: '推力', fuel: '燃料', wind: '侧风', padWidth: '着陆台宽度',
+    terrain: '地形', visual: '视觉主题', difficulty: '难度',
     sky: '天空色', ground: '地面色', accent: '强调色',
     gravity: '重力', moveSpeed: '移动速度', jumpVelocity: '跳跃力',
     timeLimitSec: '限时(秒)', lives: '生命',
@@ -27,13 +29,8 @@
     statusEl.className = 'status' + (kind ? ' is-' + kind : '');
   }
 
-  function hud(d) {
-    if (d.lives !== undefined) el('lives').textContent = d.lives;
-    if (d.time !== undefined) el('time').textContent = d.time;
-    if (d.coins !== undefined) el('coins').textContent = d.coins;
-  }
-
   function showOverlay(text) {
+    state.result = text;
     overlayText.textContent = text;
     overlay.hidden = false;
   }
@@ -47,12 +44,13 @@
   function play(level, label, kind) {
     document.body.classList.add('is-ready');
     state.level = level;
+    state.result = '';
+    el('feedbackBtn').hidden = false;
     el('levelTitle').textContent = level.title || 'Untitled';
     setSource(label, kind);
     overlay.hidden = true;
     startOverlay.hidden = false;
-    window.VplayGame.mount(canvas, level, {
-      onHud: hud,
+    preview.mount(level, {
       onPhase: (p) => {
         if (p === 'ready') document.body.classList.add('is-ready');
         else { document.body.classList.remove('is-ready'); startOverlay.hidden = true; }
@@ -63,6 +61,7 @@
   }
 
   function flatten(lv) {
+    if (lv?.template === 'space') return lv;
     const L = lv?.level || {};
     return {
       sky: lv?.theme?.sky, ground: lv?.theme?.ground, accent: lv?.theme?.accent,
@@ -138,6 +137,7 @@
 
       const badge = el('modeBadge');
       if (meta.degraded) {
+        setText('diffTitle', '本次参数变化（降级生成）');
         badge.textContent = '降级模式 · 未接模型';
         badge.className = 'badge badge--warn';
         el('banner').hidden = false;
@@ -147,7 +147,7 @@
       }
       setText('kvMode', meta.mode);
       setText('kvRate', meta.limits.ratePerMin + ' 次/分钟');
-      setText('kvConc', '2 个任务');
+      setText('kvConc', meta.limits.maxConcurrentPerOwner + ' 个任务');
       setText('kvDaily', (meta.limits.dailyJobsPerOwner || 12) + ' 次');
 
       const wrap = el('samples');
@@ -168,25 +168,57 @@
         b.append(left, arrow);
         b.addEventListener('click', async () => {
           if (state.busy) return;
-          state.sampleId = s.id;
-          try {
-            const { level } = await getJson('/api/samples/' + s.id);
-            play(level, '预设样例（非 AI 生成）', 'sample');
-            el('diffPanel').hidden = true;
-            setStatus('已载入预设样例，可在此基础上让 AI 修改', 'ok');
-          } catch (e) { setStatus('样例加载失败：' + e.message, 'err'); }
+          await loadPreview('/api/samples/' + s.id, s.id);
         });
         wrap.appendChild(b);
       }
 
-      const { level } = await getJson('/api/base-level');
-      play(level, '基础关卡（非 AI 生成）', 'base');
-      setStatus('输入一句改动描述，点「生成修改」');
+      await loadPreview('/api/base-level?template=space');
     } catch (e) {
       setStatus('初始化失败：' + e.message, 'err');
       setText('modeBadge', '离线');
     }
   }
+
+  function updateTemplateUi() {
+    const space = el('template').value === 'space';
+    el('sampleSection').hidden = space;
+    el('prompt').placeholder = space
+      ? '例：降低重力、加宽着陆台，换成火星峡谷配色'
+      : '例：加三段需要连续跳跃的窄平台，终点前放一个高台';
+  }
+
+  async function loadPreview(url, sampleId = null) {
+    setBusy(true);
+    try {
+      const { level } = await getJson(url);
+      state.sampleId = sampleId;
+      state.baseJobId = null;
+      el('template').value = level.template === 'space' ? 'space' : 'lumen';
+      updateTemplateUi();
+      play(level, sampleId ? '预设样例（非 AI 生成）' : '基础关卡（非 AI 生成）', sampleId ? 'sample' : 'base');
+      el('diffPanel').hidden = true;
+      setStatus('输入一句改动描述，点「生成修改」');
+    } catch (e) {
+      if (state.level) el('template').value = state.level.template === 'space' ? 'space' : 'lumen';
+      setStatus('关卡加载失败：' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  el('template').addEventListener('change', () => {
+    loadPreview('/api/base-level?template=' + el('template').value);
+  });
+
+  el('feedbackBtn').addEventListener('click', () => {
+    if (state.busy) return;
+    const prompt = el('prompt');
+    prompt.value = state.result ? `试玩结果：${state.result}\n希望调整：` : '';
+    prompt.dispatchEvent(new Event('input'));
+    prompt.focus();
+    setStatus('补充你的试玩感受，生成修改将基于当前试玩版本');
+  });
 
   el('taskChips').addEventListener('click', (e) => {
     if (state.busy) return;
@@ -217,14 +249,17 @@
 
   function setBusy(v) {
     state.busy = v;
-    goBtn.disabled = v;
+    goBtn.disabled = v || !state.level;
+    el('template').disabled = v;
+    el('feedbackBtn').disabled = v;
+    for (const button of el('samples').querySelectorAll('button')) button.disabled = v;
     goBtn.textContent = v ? '生成中…' : '生成修改';
     el('prompt').disabled = v;
     for (const c of el('taskChips').querySelectorAll('.chip')) c.disabled = v;
   }
 
   goBtn.addEventListener('click', async () => {
-    if (state.busy) return;                       // 防重复提交
+    if (state.busy || !state.level) return;
     const prompt = el('prompt').value.trim();
     if (prompt.length < 4) { setStatus('请至少写 4 个字', 'err'); return; }
 
@@ -235,14 +270,18 @@
       const created = await getJson('/api/create', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt, taskType: state.task, sampleId: state.sampleId }),
+        body: JSON.stringify({
+          prompt, taskType: state.task, template: el('template').value,
+          sampleId: state.sampleId, baseJobId: state.baseJobId,
+        }),
       });
       const job = await poll(created.jobId);
       const label = state.meta?.degraded ? '降级生成（未接模型）' : 'AI 生成';
+      state.baseJobId = job.id;
       play(job.level, label, 'ai');
       renderDiff(baseSnapshot, job.level, job.adjustments);
-      const tok = job.tokens ? ` · ${job.tokens} tokens` : '';
-      setStatus(`完成${tok}`, 'ok');
+      const tok = !state.meta?.degraded && job.tokens ? ` · ${job.tokens} tokens` : '';
+      setStatus(`完成${tok} · 可立即试玩并继续修正`, 'ok');
     } catch (e) {
       const map = {
         rate_limited: '请求太快了，请等一分钟再试',
@@ -254,39 +293,38 @@
         job_timeout: '生成超时，请重试',
         model_truncated: '模型输出被截断，请把描述写短一点再试',
         model_bad_json: '模型返回格式异常，请重试',
+        base_unavailable: '当前试玩版本已过期，请重新载入模板或样例',
         bad_prompt: '描述不合法（4-300 字，不要尖括号）',
         payload_too_large: '内容过长',
         poll_timeout: '等待超时，请刷新页面查看结果',
         ledger_unavailable: '服务正在维护（记账不可用），请稍后再试',
         ledger_unavailable: '服务正在维护（记账不可用），请稍后再试',
       };
-      setStatus(map[e.message] || '失败：' + e.message, 'err');
+      const invalidSpace = e.message.startsWith('invalid_space_patch');
+      setStatus(invalidSpace ? '模型返回了超出范围的航天参数，请调整描述后重试' :
+        map[e.message] || '失败：' + e.message, 'err');
     } finally {
       setBusy(false);
     }
   });
 
   el('startBtn').addEventListener('click', () => {
-    window.VplayGame.start();
+    preview.start();
     startOverlay.hidden = true;
   });
 
   el('restartBtn').addEventListener('click', () => {
     overlay.hidden = true;
     startOverlay.hidden = false;
-    window.VplayGame.restart();
+    preview.restart();
   });
   el('overlayBtn').addEventListener('click', () => {
     overlay.hidden = true;
     startOverlay.hidden = false;
-    window.VplayGame.restart();
+    preview.restart();
   });
 
   // ── 触控与沉浸模式 ────────────────────────────────────────
-  window.VplayTouch.attach(el('touchpad'), {
-    setInput: (n, on) => window.VplayGame.setInput(n, on),
-    jump: () => window.VplayGame.jump(),
-  });
 
   // 视口判定用 JS 而不是纯媒体查询：在魔搭 iframe 里，高度由父页面决定，
   // 媒体查询常常对不上；这里按"矮或宽"直接标记，布局更可靠。
