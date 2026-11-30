@@ -7,11 +7,11 @@
 
 | | |
 |---|---|
-| 版本 | 在线候选 `f01.0.0-rc4`（包版本 `0.4.0-f01.2`） |
+| 版本 | `f01.0.0-rc4`（包版本 `0.4.0-f01.2`）；线上实际版本以 `/api/meta` 为准 |
 | 许可证 | Apache-2.0（基于 [OpenGame](https://github.com/leigest519/OpenGame) 二次开发） |
 | 依赖 | **零运行时依赖**，不需要 `npm install` |
 | 运行环境 | Node.js 20+ / Linux / Docker |
-| 在线体验 | `https://timer009-vplay-studio.ms.show`（当前为私有空间，公开后可直接访问） |
+| 在线体验 | `https://modelscope.cn/studios/timer009/vplay-studio`（发布状态与权限见 [RELEASE.md](RELEASE.md)） |
 
 ---
 
@@ -56,20 +56,22 @@ PORT=7860 node app/server.js
 
 ## 4. 接真实模型
 
-任何 **OpenAI 兼容**端点都行（实测通义千问 `qwen4-max` 经 DashScope 兼容模式）：
+线上使用 **ModelScope API-Inference**（OpenAI 兼容协议），模型为 `Qwen/Qwen3.8-Flash-Next`。任何 OpenAI 兼容端点均可接入：
 
 ```bash
 AI_PROVIDER=openai \
-AI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 \
-AI_MODEL=qwen4-max \
-AI_API_KEY=<your-key> \
+AI_BASE_URL=https://api-inference.modelscope.cn/v1 \
+AI_MODEL=Qwen/Qwen3.8-Flash-Next \
+AI_API_KEY=<your-modelscope-token> \
 PORT=7860 node app/server.js
 ```
+
+> 历史：2026-11-29 之前曾使用 DashScope（阿里百炼）兼容端点与 `qwen4-max`，已停用，不再作为可执行配置。
 
 怎么确认真的接上了：
 
 ```bash
-curl -s http://127.0.0.1:7860/api/meta | jq '{mode,degraded}'   # 期望 openai / false
+curl -s http://127.0.0.1:7860/api/meta   # 期望 mode=openai、degraded=false、providerLabel=ModelScope API-Inference
 curl -sI http://127.0.0.1:7860/ | grep -i x-vplay-mode          # 期望 live
 ```
 
@@ -88,8 +90,8 @@ curl -sI http://127.0.0.1:7860/ | grep -i x-vplay-mode          # 期望 live
 docker build -t vplay-cloud .
 docker run --rm -p 7860:7860 \
   -e AI_PROVIDER=openai \
-  -e AI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 \
-  -e AI_MODEL=qwen4-max \
+  -e AI_BASE_URL=https://api-inference.modelscope.cn/v1 \
+  -e AI_MODEL=Qwen/Qwen3.8-Flash-Next \
   -e AI_API_KEY=<your-key> \
   vplay-cloud
 ```
@@ -168,9 +170,10 @@ docker run --rm -p 7860:7860 \
 | 记忆/回退 | 无 | 项目记忆、版本回退 |
 | 部署形态 | 公网容器（单端口、无状态） | 单机工作站（需可写工作区与长驻进程） |
 
-Studio 的状态：代码线在推进（审计集成完成中），**真实跨网络与模型闭环仍待验收**，
-本地模型（vLLM）方案只做过协议验证、**未在 ARM64 / DGX Spark 实机跑过**。
-本仓库**不代表 Studio 已上线**。
+Vplay Studio Full 已验证的是**可信局域网内**的源码级创作、Diff 审查、人工审批与多端协同；
+**完整公开安装包的安全门槛尚未通过**，不在本仓库。
+本地模型（vLLM）与 DGX Spark 目前只有部署方案，**未在 ARM64 / DGX Spark 实机验证**。
+本仓库只代表 Vplay Studio 的在线参数级创作形态。
 
 ---
 
