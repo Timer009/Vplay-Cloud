@@ -165,12 +165,12 @@ curl -s http://127.0.0.1:7860/api/meta | jq -r .version    # 期望 d03.0.0-rc4
 
 ```
 dff6ab7ea4c31724f519b8df8ed20931301bda64e063cef4a5845a061788b829  app/server.js              # 入口/路由
-7ac75b4a99928f0ca2355d44cbf31d4d3b40bc1ba4ffe2682ebc7a854e7c76f  app/lib/level.js           # 字段保护
+7ac75b4a99928f0ca2355d44cbf31d4d3b40bc1ba4ffe2682ebc7a8548c7e76f  app/lib/level.js           # 字段保护
 31b4fb41a2268cde2a22e9af75a6468184975a814c3c1b275135ea87ae411f46  app/lib/jobs.js            # 预算与队列
 5dd4d10d9f1d916af470723d75042d022d0d5c775b5e5e40b1a898c2247c886f  app/public/styles.css      # 布局（RC4 修复点）
 534c983f08b9ac43ef3b080f19506e1c48d23a1a04758d0959eaf5284ec19ee5  app/public/touch.js        # 触控
 248586b47f45b929081a76ffc35dba417690cad5c5074ad43b135508a0ab61ef  Dockerfile                 # 镜像
-94d311583c731f79c83ce9e26502078cc1129c8b4703ca3302dc557ff3446198  package.json               # 元数据
+94d311583c731f79c83ce9e26502078cc1129c8b4704ca3302dc557ff3446198  package.json               # 元数据
 ```
 
 校验方式：
