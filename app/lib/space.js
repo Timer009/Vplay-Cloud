@@ -1,5 +1,5 @@
 // The same allowlist defines the server validator and model prompt.
-const limits = {
+export const SPACE_LIMITS = Object.freeze({
   gravity: [28, 65],
   thrust: [115, 170],
   fuel: [60, 130],
@@ -8,7 +8,8 @@ const limits = {
   terrain: ['plain', 'craters', 'ridge'],
   visual: ['moon', 'mars', 'ice'],
   difficulty: ['training', 'standard', 'expert'],
-};
+});
+const limits = SPACE_LIMITS;
 
 export const SPACE_LEVEL = Object.freeze({
   template: 'space', title: '航天着陆 · 静海',
@@ -39,6 +40,32 @@ export function applySpacePatch(base, patch) {
     level[key] = value;
   }
   return { level, adjustments: [] };
+}
+
+/**
+ * Validate a client-restored space level against the same allowlist.
+ * Constructs a fresh object so unknown/tainted fields cannot reach the game.
+ */
+export function normalizeSpaceLevel(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || input.template !== 'space') {
+    throw new Error('invalid_space_level');
+  }
+  const level = { ...SPACE_LEVEL };
+  const allowed = new Set(['template', 'title', ...Object.keys(limits)]);
+  for (const key of Object.keys(input)) {
+    if (!allowed.has(key)) throw new Error(`invalid_space_level: unknown ${key}`);
+  }
+  for (const [key, values] of Object.entries(limits)) {
+    if (!Object.hasOwn(input, key)) continue;
+    const value = input[key];
+    const valid = typeof values[0] === 'number'
+      ? Number.isFinite(value) && value >= values[0] && value <= values[1]
+      : values.includes(value);
+    if (!valid) throw new Error(`invalid_space_level: ${key}`);
+    level[key] = value;
+  }
+  if (typeof input.title === 'string') level.title = input.title.replace(/[<>]/g, '').slice(0, 80);
+  return level;
 }
 
 export function mockSpacePatch(task, base) {

@@ -58,6 +58,6 @@ export function loadConfig() {
     appDir: APP_DIR,
     publicDir: path.join(APP_DIR, 'public'),
     jobsDir: process.env.JOBS_DIR || path.join(APP_DIR, '..', '.jobs'),
-    version: 'f01.0.0-rc3',
+    version: 'f01.0.0-rc4',
   };
 }

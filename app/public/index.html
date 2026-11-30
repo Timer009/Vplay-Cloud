@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Vplay Cloud · AI 原生游戏创作演示</title>
+<title>Vplay Studio · AI 原生游戏创作在线体验</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="/styles.css?v=f01.0.0-rc3" />
+<link rel="stylesheet" href="/styles.css?v=f01.0.0-rc4" />
 <script src="/viewport-mode.js"></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <span class="dot"></span>
-    <strong>Vplay Cloud</strong>
-    <span class="sub">AI 原生游戏创作 · 在线演示</span>
+    <strong>Vplay Studio</strong>
+    <span class="sub">AI原生游戏创作 · 在线体验 · Create anywhere. Play everywhere.</span>
   </div>
   <div class="badges">
     <span id="verBadge" class="badge badge--muted">rc</span>
@@ -22,7 +22,7 @@
 </header>
 
 <div id="banner" class="banner" hidden>
-  <strong>降级演示</strong>：当前未接入模型，关卡由本地程序生成（仅用于验证部署链路）。
+  <strong>降级模式</strong>：当前未连接 AI 模型，关卡由本地程序生成，不代表真实 AI 结果。
 </div>
 
 <main class="layout">
@@ -95,7 +95,7 @@
 
   <aside class="panel controls">
     <h2>用一句话改游戏</h2>
-    <p class="muted">Cloud Lite · 受控参数创作。模型输出当前模板的参数，源码级创作由 Studio Full 提供。</p>
+    <p class="muted">在线参数级创作 · 受控参数编辑。模型只修改当前模板的受控参数；完整源码级 Agent 创作请使用 Vplay Studio Full。</p>
 
     <div class="chips" id="taskChips" role="group" aria-label="任务类型">
       <button class="chip is-on" data-task="level" type="button">关卡</button>
@@ -111,6 +111,11 @@
     </label>
 
     <button id="goBtn" class="primary" type="button" disabled>生成修改</button>
+    <div id="numericHint" class="numericHint" hidden>
+      <span id="numericMessage"></span>
+      <button id="useNearestBtn" class="ghost" type="button">采用最近合法值</button>
+    </div>
+    <button id="newCreationBtn" class="ghost" type="button">新建创作（默认参数）</button>
     <div id="status" class="status" role="status" aria-live="polite"></div>
 
     <div id="sampleSection" hidden>
@@ -121,7 +126,7 @@
 
     <hr />
     <dl class="kv">
-      <dt>模式</dt><dd id="kvMode">-</dd>
+      <dt>AI 服务</dt><dd id="kvMode">-</dd>
       <dt>并发上限</dt><dd id="kvConc">-</dd>
       <dt>每人每日</dt><dd id="kvDaily">-</dd>
     </dl>
@@ -129,13 +134,13 @@
 </main>
 
 <footer class="foot">
-  <span>基于开源项目 <a href="https://github.com/leigest519/OpenGame" target="_blank" rel="noreferrer noopener">OpenGame</a> (Apache-2.0) 二次开发 · 本页为演示环境 · <span id="footVer">rc</span></span>
+  <span>基于开源项目 <a href="https://github.com/leigest519/OpenGame" target="_blank" rel="noreferrer noopener">OpenGame</a> (Apache-2.0) 二次开发 · Create anywhere. Play everywhere. · Vplay Studio 在线体验 · <span id="footVer">rc</span></span>
 </footer>
 
-<script src="/game.js?v=f01.0.0-rc3"></script>
-<script src="/touch.js?v=f01.0.0-rc3"></script>
-<script src="/space.js?v=f01.0.0-rc3"></script>
-<script src="/preview.js?v=f01.0.0-rc3"></script>
-<script src="/app.js?v=f01.0.0-rc3"></script>
+<script src="/game.js?v=f01.0.0-rc4"></script>
+<script src="/touch.js?v=f01.0.0-rc4"></script>
+<script src="/space.js?v=f01.0.0-rc4"></script>
+<script src="/preview.js?v=f01.0.0-rc4"></script>
+<script src="/app.js?v=f01.0.0-rc4"></script>
 </body>
 </html>

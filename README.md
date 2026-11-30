@@ -1,13 +1,13 @@
-# Vplay Cloud Lite
+# Vplay Studio
 
 **用一句自然语言改游戏关卡，AI 真的改了，而且立刻能玩。**
 
-这是 Vplay 的在线体验版：输入一句中文描述，模型输出**关卡设计参数**（不是代码），
+这是 Vplay Studio 的在线参数级体验版：输入一句中文描述，模型输出**关卡设计参数**（不是代码），
 服务端做结构与语义校验后直接渲染成可玩的 2D 平台关卡。
 
 | | |
 |---|---|
-| 版本 | `0.3.3-rc4`（服务内标识 `d03.0.0-rc4`） |
+| 版本 | 在线候选 `f01.0.0-rc4`（包版本 `0.4.0-f01.2`） |
 | 许可证 | Apache-2.0（基于 [OpenGame](https://github.com/leigest519/OpenGame) 二次开发） |
 | 依赖 | **零运行时依赖**，不需要 `npm install` |
 | 运行环境 | Node.js 20+ / Linux / Docker |
@@ -33,7 +33,7 @@
 
 | 容易误会成 | 实际是 |
 |---|---|
-| 一个能改任意游戏工程的 AI Agent | **只改关卡参数**。工程级修改属于完整版 Vplay Studio，不在本仓库 |
+| 一个能改任意游戏工程的 AI Agent | **只改关卡参数**。工程级修改属于 Vplay Studio Full，不在本仓库 |
 | 一个通用代码生成器 | 模型**不写代码**。schema 里没有代码字段，多余输出按构造丢弃 |
 | 一个能跑命令的开发环境 | **不执行 shell、不访问文件系统、不发起外部网络请求** |
 
@@ -156,11 +156,11 @@ docker run --rm -p 7860:7860 \
 
 ---
 
-## 9. 与完整 Vplay Studio 的关系
+## 9. 与 Vplay Studio Full 的关系
 
 **两个不同的产品，不互相替代。**
 
-| | **Cloud Lite（本仓库）** | **Vplay Studio（另一套，不在本仓库）** |
+| | **在线参数级创作（本仓库）** | **Vplay Studio Full（另一套，不在本仓库）** |
 |---|---|---|
 | 输入 | 一句话（≤300 字符） | 自然语言 + 工程上下文 |
 | 输出 | 关卡参数 JSON | 代码改动、文件、构建产物 |
@@ -181,9 +181,9 @@ npm test
 ```
 
 ```
-SMOKE 43 ｜ SECURITY 60 ｜ ISOLATION 20 ｜ LEVEL-RULES 33
-BUDGET 25 ｜ PROVIDER 16 ｜ GAME 9
-合计 206 断言，0 失败
+SMOKE 43 ｜ SECURITY 61 ｜ ISOLATION 20 ｜ LEVEL-RULES 33
+BUDGET 25 ｜ PROVIDER 24 ｜ GAME 9 ｜ NUMERIC 17 ｜ DS01 20
+合计 252 断言，0 失败
 ```
 
 全部离线可跑（`PROVIDER` 套件用本地桩服务模拟上游），不产生任何模型费用。
@@ -202,7 +202,7 @@ app/
 │   ├── provider.js        模型调用（mock / OpenAI 兼容，含截断重试）
 │   └── jobs.js            任务队列、预算预扣与结算、产物淘汰
 └── public/                前端（原生 JS，无框架，无构建）
-tests/                     206 条断言
+tests/                     252 条断言
 DEPLOY.md                  魔搭部署手册（含踩坑清单）
 SECURITY.md                安全边界与已知缺口
 ATTRIBUTION.md             OpenGame 上游归属与修改声明

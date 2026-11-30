@@ -174,17 +174,21 @@ export class JobRunner {
   }
 
   // ── submit ──────────────────────────────────────────────────────
-  async submit({ prompt, taskType, base, owner, ip }) {
+  async submit({ prompt, taskType, base, owner, ip, numeric = null }) {
     if (!this.checkRate(owner, ip)) return { error: 'rate_limited', status: 429 };
-    if ((this.ownerInflight?.get(owner) || 0) >= this.cfg.maxConcurrentPerOwner) {
+    const activeOwner = [...this.jobs.values()]
+      .filter((j) => j.owner === owner && (j.status === STATUS.QUEUED || j.status === STATUS.RUNNING)).length;
+    if (activeOwner >= this.cfg.maxConcurrentPerOwner) {
       return { error: 'owner_concurrency', status: 429 };
     }
     if (this.active >= this.cfg.maxConcurrent && this.queue.length >= this.cfg.queueMax) {
       return { error: 'queue_full', status: 429 };
     }
+    // 明确数值请求由程序算完，不调用模型，也不预扣 token 预算。
+    const deterministic = Boolean(numeric?.onlyNumeric);
     // 最坏情况 = 两次调用（首次 + 一次修复重试）的输入 + 各自输出上限
     // 第二次调用的修复提示比首次多一段说明（实测约 60~80 tokens），按 200 留余量
-    const charge = 2 * estimateInputTokens(systemPromptFor(base), JSON.stringify(base), prompt)
+    const charge = deterministic ? 0 : 2 * estimateInputTokens(systemPromptFor(base), JSON.stringify(base), prompt)
       + this.cfg.maxTokensPerJob + this.retryCap + 200;
 
     const q = this.checkQuota(owner, ip, charge);
@@ -196,6 +200,8 @@ export class JobRunner {
       createdAt: Date.now(), startedAt: null, finishedAt: null,
       error: null, tokens: 0, level: null, progress: 0, bytes: 0, adjustments: [],
       charge, chargeDay: this.state.day,
+      deterministic, numeric: numeric ? { ...numeric } : null,
+      provider: deterministic ? 'deterministic' : this.provider.mode,
     };
     this.jobs.set(id, job);
     this.ownerInflight.set(owner, (this.ownerInflight.get(owner) || 0) + 1);
@@ -206,8 +212,8 @@ export class JobRunner {
 
     const dir = path.join(this.cfg.jobsDir, id);
     await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
-    await fsp.writeFile(path.join(dir, 'input.json'), JSON.stringify({ prompt, taskType }, null, 2));
-    await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ id, taskType, createdAt: new Date().toISOString(), provider: this.provider.mode }, null, 2));
+    await fsp.writeFile(path.join(dir, 'input.json'), JSON.stringify({ prompt, taskType, numeric }, null, 2));
+    await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ id, taskType, createdAt: new Date().toISOString(), provider: job.provider, deterministic, numeric }, null, 2));
 
     this.queue.push({ job, base });
     this.persist();
@@ -240,17 +246,28 @@ export class JobRunner {
 
     try {
       job.progress = 35;
-      const { patch, tokens } = await this.provider.generate({
-        prompt: job.prompt, taskType: job.taskType, base,
-        signal: ctrl.signal, maxTokens: this.cfg.maxTokensPerJob, retryCap: this.retryCap,
-      });
-      job.tokens = tokens;
+      let patch;
+      if (job.deterministic) {
+        patch = job.numeric.patch;
+        job.tokens = 0;
+        job.progress = 70;
+      } else {
+        const generated = await this.provider.generate({
+          prompt: job.prompt, taskType: job.taskType, base,
+          signal: ctrl.signal, maxTokens: this.cfg.maxTokensPerJob, retryCap: this.retryCap,
+        });
+        patch = generated.patch;
+        job.tokens = generated.tokens;
+        // 显式数值字段由程序计算覆盖；模型只负责其余语义字段。
+        if (job.numeric) patch = { ...patch, ...job.numeric.patch };
+      }
 
       job.progress = 75;
       const isSpace = base.template === 'space';
       const merged = isSpace ? applySpacePatch(base, patch) : applyPatchDetailed(base, patch, { prompt: job.prompt });
       const level = merged.level;
       job.adjustments = merged.adjustments;
+      if (job.numeric) job.numeric = { ...job.numeric, finalValue: level[job.numeric.field] };
       const errs = isSpace ? [] : validateLevel(level);
       if (errs.length) throw new Error(`invalid_level: ${errs.join(',')}`);
 
@@ -269,7 +286,8 @@ export class JobRunner {
         id: job.id, taskType: job.taskType, status: job.status,
         createdAt: new Date(job.createdAt).toISOString(),
         durationMs: job.finishedAt - job.startedAt,
-        tokens: job.tokens, bytes: job.bytes, provider: this.provider.mode,
+        tokens: job.tokens, bytes: job.bytes, provider: job.provider,
+        deterministic: job.deterministic, numeric: job.numeric,
       }, null, 2));
       await this.enforceCapacity();
     } catch (err) {
@@ -326,7 +344,8 @@ export class JobRunner {
     if (!job || job.owner !== owner) return null;
     return {
       id: job.id, status: job.status, taskType: job.taskType, progress: job.progress,
-      error: job.error, tokens: job.tokens,
+      error: job.error, tokens: job.tokens, provider: job.provider,
+      deterministic: job.deterministic, numeric: job.numeric,
       level: job.status === STATUS.DONE ? job.level : null,
       adjustments: job.adjustments || [],
     };

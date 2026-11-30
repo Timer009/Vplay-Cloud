@@ -18,11 +18,16 @@ import { loadConfig } from './lib/config.js';
 import { createProvider } from './lib/provider.js';
 import { JobRunner } from './lib/jobs.js';
 import { DEFAULT_LEVEL, RANGES } from './lib/level.js';
-import { SPACE_LEVEL } from './lib/space.js';
+import { SPACE_LEVEL, normalizeSpaceLevel } from './lib/space.js';
+import { parseNumericIntent } from './lib/numeric-intent.js';
 
 const cfg = loadConfig();
 const provider = createProvider(cfg);
 const runner = new JobRunner(cfg, provider);
+
+const PROVIDER_LABEL = provider.mode === 'mock'
+  ? '本地降级（未接模型）'
+  : (/modelscope/i.test(cfg.baseUrl) ? 'ModelScope API-Inference' : 'OpenAI 兼容服务');
 
 const TASK_TYPES = new Set(['level', 'physics', 'theme', 'difficulty']);
 
@@ -202,9 +207,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/meta') {
       json(res, 200, {
         version: cfg.version,
-        mode: provider.mode,               // 'mock' | 'openai'
+        mode: provider.mode,               // 'mock' | 'openai'（内部协议名，不在 UI 直接显示）
+        providerLabel: PROVIDER_LABEL,
+        protocol: provider.mode === 'openai' ? 'OpenAI-compatible' : 'local-deterministic',
         degraded: provider.mode === 'mock',
-        model: cfg.model || '',
         model: cfg.model || '',
         tasks: [...TASK_TYPES],
         samples: SAMPLES.map(({ id, title, tag }) => ({ id, title, tag })),
@@ -231,6 +237,21 @@ const server = http.createServer(async (req, res) => {
       json(res, 200, { level: url.searchParams.get('template') === 'space' ? SPACE_LEVEL : DEFAULT_LEVEL }); return;
     }
 
+    // ---- validate a browser-local creative state before restoring it ----
+    // 只做 schema/白名单/范围校验，不读写 job、不消耗模型预算、不跨 owner 共享。
+    if (req.method === 'POST' && p === '/api/restore-level') {
+      let body;
+      try { body = JSON.parse(await readBody(req) || '{}'); }
+      catch (e) { json(res, e.code === 413 ? 413 : 400, { error: e.code === 413 ? 'payload_too_large' : 'bad_json' }); return; }
+      try {
+        const level = normalizeSpaceLevel(body.level);
+        json(res, 200, { level, validated: true });
+      } catch {
+        json(res, 400, { error: 'invalid_space_level' });
+      }
+      return;
+    }
+
     // ---- create a job (the only mutating endpoint) ----
     if (req.method === 'POST' && p === '/api/create') {
       let body;
@@ -255,11 +276,26 @@ const server = http.createServer(async (req, res) => {
         }
         base = prior.level;
       } else {
-        base = isSpace ? SPACE_LEVEL : (await loadSample(String(body.sampleId || ''))) || DEFAULT_LEVEL;
+        if (isSpace && body.baseLevel) {
+          try { base = normalizeSpaceLevel(body.baseLevel); }
+          catch { json(res, 400, { error: 'invalid_base_level' }); return; }
+        } else {
+          base = isSpace ? SPACE_LEVEL : (await loadSample(String(body.sampleId || ''))) || DEFAULT_LEVEL;
+        }
       }
-      const out = await runner.submit({ prompt, taskType, base, owner, ip: clientIp(req) });
+      const numeric = isSpace ? parseNumericIntent(prompt, base) : null;
+      if (numeric?.error) {
+        json(res, 422, {
+          error: numeric.error,
+          message: numeric.numeric?.message || numeric.error,
+          numeric: numeric.numeric,
+          suggestedPrompt: numeric.numeric?.suggestedPrompt,
+        });
+        return;
+      }
+      const out = await runner.submit({ prompt, taskType, base, owner, ip: clientIp(req), numeric });
       if (out.error) { json(res, out.status, { error: out.error }); return; }
-      json(res, 202, { jobId: out.job.id, status: out.job.status }); return;
+      json(res, 202, { jobId: out.job.id, status: out.job.status, deterministic: out.job.deterministic, numeric: out.job.numeric }); return;
     }
 
     // ---- job status（仅创建者可读）----

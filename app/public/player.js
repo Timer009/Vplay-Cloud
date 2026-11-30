@@ -28,7 +28,8 @@
     .then((r) => r.json())
     .then((m) => {
       el('verBadge').textContent = m.version || 'rc';
-      el('modeBadge').textContent = m.degraded ? '降级模式 · 未接模型' : '模型 · ' + m.model;
+      el('modeBadge').textContent = m.degraded ? '降级模式 · 未接模型'
+        : (m.providerLabel || 'AI 服务') + ' · ' + (m.model || '模型');
       return m;
     })
     .catch(() => {});

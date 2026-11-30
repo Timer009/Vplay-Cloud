@@ -32,7 +32,7 @@ try {
 
   // 2. 首页
   const home = await rawRequest(PORT, '/');
-  check('GET / = 200 且含品牌名', home.status === 200 && /Vplay Cloud/.test(home.body));
+  check('GET / = 200 且含品牌名', home.status === 200 && /Vplay Studio/.test(home.body));
   check('首页有 CSP/安全头', !!home.headers['content-security-policy'] && home.headers['x-content-type-options'] === 'nosniff');
 
   // 2.1 魔搭 iframe 嵌入策略（D07 修复：frame-ancestors 白名单，禁止 *）

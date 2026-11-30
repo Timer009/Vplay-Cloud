@@ -1,21 +1,23 @@
 {
   "name": "vplay-cloud",
-  "version": "0.4.0-f01.1",
+  "version": "0.4.0-f01.2",
   "private": true,
   "type": "module",
-  "description": "Vplay Cloud Lite — 用一句自然语言改游戏关卡（受控 AI 关卡编辑，零运行时依赖）",
+  "description": "Vplay Studio — 在线参数级 AI 游戏创作（受控参数编辑，零运行时依赖）",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
     "start": "node app/server.js",
-    "test": "node tests/smoke.mjs && node tests/security.mjs && node tests/isolation.mjs && node tests/level-rules.mjs && node tests/budget.mjs && node tests/provider.mjs && node tests/game-loop.mjs",
+    "test": "node tests/smoke.mjs && node tests/security.mjs && node tests/isolation.mjs && node tests/level-rules.mjs && node tests/budget.mjs && node tests/provider.mjs && node tests/game-loop.mjs && node tests/numeric-intent.mjs && node tests/ds01.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:security": "node tests/security.mjs",
     "test:isolation": "node tests/isolation.mjs",
     "test:provider": "node tests/provider.mjs",
     "test:game": "node tests/game-loop.mjs",
+    "test:numeric": "node tests/numeric-intent.mjs",
+    "test:ds01": "node tests/ds01.mjs",
     "preflight": "node tools/preflight.mjs",
     "test:level": "node tests/level-rules.mjs",
     "test:budget": "node tests/budget.mjs"

@@ -4,13 +4,16 @@
 
   const el = (id) => document.getElementById(id);
   const preview = window.VplayPreview;
-  const state = { task: 'level', meta: null, busy: false, sampleId: null, level: null, baseJobId: null, result: '' };
+  const SAVE_KEY = 'vplay_studio_state_v1';
+  const state = { task: 'level', meta: null, busy: false, sampleId: null, level: null, baseLevel: null, baseJobId: null, result: '', numeric: null };
 
   const statusEl = el('status');
   const goBtn = el('goBtn');
   const overlay = el('overlay');
   const overlayText = el('overlayText');
   const startOverlay = el('startOverlay');
+  const numericHint = el('numericHint');
+  const numericMessage = el('numericMessage');
 
   const FIELD_LABEL = {
     thrust: '推力', fuel: '燃料', wind: '侧风', padWidth: '着陆台宽度',
@@ -35,6 +38,74 @@
     overlay.hidden = false;
   }
 
+  function hideNumericHint() {
+    if (!numericHint) return;
+    numericHint.hidden = true;
+    const btn = el('useNearestBtn');
+    if (btn) { btn.hidden = true; btn.dataset.prompt = ''; }
+  }
+
+  function showNumericHint(message, nearest, suggestedPrompt) {
+    if (!numericHint) return;
+    numericMessage.textContent = message || '无法按明确数值要求计算。';
+    const btn = el('useNearestBtn');
+    if (btn) {
+      const hasNearest = Number.isFinite(Number(nearest));
+      btn.hidden = !hasNearest;
+      btn.textContent = hasNearest ? `采用最近合法值 ${nearest}` : '采用最近合法值';
+      btn.dataset.prompt = suggestedPrompt || '';
+    }
+    numericHint.hidden = false;
+  }
+
+  function saveCreativeState(level) {
+    if (!level || level.template !== 'space') return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        v: 1, version: state.meta?.version || '', savedAt: Date.now(),
+        level: {
+          template: level.template, title: level.title,
+          gravity: level.gravity, thrust: level.thrust, fuel: level.fuel,
+          wind: level.wind, padWidth: level.padWidth,
+          terrain: level.terrain, visual: level.visual, difficulty: level.difficulty,
+        },
+      }));
+    } catch { /* private mode / quota */ }
+  }
+
+  function clearCreativeState() {
+    try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  }
+
+  async function restoreCreativeState(meta) {
+    let saved;
+    try {
+      saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    } catch { saved = null; }
+    if (!saved?.level) return false;
+    try {
+      const body = await getJson('/api/restore-level', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ level: saved.level, appVersion: saved.version || '' }),
+      });
+      const level = body.level;
+      state.level = level;
+      state.baseJobId = null;
+      state.sampleId = null;
+      el('template').value = 'space';
+      updateTemplateUi();
+      play(level, '刷新恢复（服务端已校验）', 'base');
+      el('diffPanel').hidden = true;
+      setBusy(false);
+      setStatus('已恢复上次创作的已校验参数；可继续修改，或点「新建创作」回到默认。', 'ok');
+      return true;
+    } catch {
+      clearCreativeState();
+      return false;
+    }
+  }
+
   function setSource(label, kind) {
     const tag = el('sourceTag');
     tag.textContent = label;
@@ -44,6 +115,7 @@
   function play(level, label, kind) {
     document.body.classList.add('is-ready');
     state.level = level;
+    state.baseLevel = level;
     state.result = '';
     el('feedbackBtn').hidden = false;
     el('levelTitle').textContent = level.title || 'Untitled';
@@ -122,7 +194,12 @@
   async function getJson(url, opts) {
     const res = await fetch(url, opts);
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || `http_${res.status}`);
+    if (!res.ok) {
+      const err = new Error(body.error || `http_${res.status}`);
+      err.payload = body;
+      err.status = res.status;
+      throw err;
+    }
     return body;
   }
 
@@ -142,10 +219,10 @@
         badge.className = 'badge badge--warn';
         el('banner').hidden = false;
       } else {
-        badge.textContent = 'AI 已接入 · ' + (meta.model || 'openai');
+        badge.textContent = 'AI 已接入 · ' + (meta.model || '已配置模型');
         badge.className = 'badge badge--ok';
       }
-      setText('kvMode', meta.mode);
+      setText('kvMode', meta.providerLabel || (meta.mode === 'mock' ? '本地降级（未接模型）' : 'AI 服务'));
       setText('kvRate', meta.limits.ratePerMin + ' 次/分钟');
       setText('kvConc', meta.limits.maxConcurrentPerOwner + ' 个任务');
       setText('kvDaily', (meta.limits.dailyJobsPerOwner || 12) + ' 次');
@@ -173,7 +250,8 @@
         wrap.appendChild(b);
       }
 
-      await loadPreview('/api/base-level?template=space');
+      const restored = await restoreCreativeState(meta);
+      if (!restored) await loadPreview('/api/base-level?template=space');
     } catch (e) {
       setStatus('初始化失败：' + e.message, 'err');
       setText('modeBadge', '离线');
@@ -190,6 +268,9 @@
 
   async function loadPreview(url, sampleId = null) {
     setBusy(true);
+    hideNumericHint();
+    clearCreativeState();
+    state.numeric = null;
     try {
       const { level } = await getJson(url);
       state.sampleId = sampleId;
@@ -211,6 +292,23 @@
     loadPreview('/api/base-level?template=' + el('template').value);
   });
 
+  el('newCreationBtn').addEventListener('click', () => {
+    if (state.busy) return;
+    clearCreativeState();
+    loadPreview('/api/base-level?template=' + el('template').value);
+  });
+
+  el('useNearestBtn').addEventListener('click', () => {
+    if (state.busy) return;
+    const p = el('useNearestBtn').dataset.prompt;
+    if (!p) return;
+    el('prompt').value = p;
+    el('prompt').dispatchEvent(new Event('input'));
+    hideNumericHint();
+    setStatus('将按确认后的合法值重新计算；不会调用模型。', 'busy');
+    goBtn.click();
+  });
+
   el('feedbackBtn').addEventListener('click', () => {
     if (state.busy) return;
     const prompt = el('prompt');
@@ -230,6 +328,7 @@
 
   el('prompt').addEventListener('input', (e) => {
     el('promptCount').textContent = `${e.target.value.length} / 300`;
+    hideNumericHint();
   });
 
   async function poll(jobId) {
@@ -264,6 +363,7 @@
     if (prompt.length < 4) { setStatus('请至少写 4 个字', 'err'); return; }
 
     const baseSnapshot = state.level;
+    hideNumericHint();
     setBusy(true);
     setStatus('提交中…', 'busy');
     try {
@@ -273,16 +373,35 @@
         body: JSON.stringify({
           prompt, taskType: state.task, template: el('template').value,
           sampleId: state.sampleId, baseJobId: state.baseJobId,
+          baseLevel: !state.baseJobId ? state.baseLevel : undefined,
         }),
       });
       const job = await poll(created.jobId);
-      const label = state.meta?.degraded ? '降级生成（未接模型）' : 'AI 生成';
+      const deterministic = Boolean(job.deterministic || job.numeric?.onlyNumeric);
+      const mixed = Boolean(job.numeric && !deterministic);
+      const label = deterministic ? '确定性计算（未调用模型）' :
+        mixed ? 'AI + 程序数值' :
+        state.meta?.degraded ? '降级生成（未接模型）' : 'AI 生成';
       state.baseJobId = job.id;
-      play(job.level, label, 'ai');
+      state.numeric = job.numeric || null;
+      play(job.level, label, deterministic ? 'base' : 'ai');
+      saveCreativeState(job.level);
       renderDiff(baseSnapshot, job.level, job.adjustments);
-      const tok = !state.meta?.degraded && job.tokens ? ` · ${job.tokens} tokens` : '';
-      setStatus(`完成${tok} · 可立即试玩并继续修正`, 'ok');
+      const tok = !state.meta?.degraded && !deterministic && job.tokens ? ` · ${job.tokens} tokens` : '';
+      if (deterministic) {
+        setStatus(`完成 · 数值由程序确定性计算，未调用模型${job.numeric?.field ? '（' + job.numeric.field + ' → ' + job.numeric.finalValue + '）' : ''}`, 'ok');
+      } else if (mixed) {
+        setStatus(`完成 · 数值由程序计算，其余由 AI 生成${tok} · 可立即试玩并继续修正`, 'ok');
+      } else {
+        setStatus(`完成${tok} · 可立即试玩并继续修正`, 'ok');
+      }
     } catch (e) {
+      if (e.payload?.numeric) {
+        showNumericHint(e.payload.message || e.payload.error, e.payload.numeric.nearest, e.payload.suggestedPrompt);
+        setStatus(e.payload.error === 'numeric_ambiguous' ? '数值表达有歧义，请按提示改写' :
+          e.payload.error === 'unsupported_field' ? '该字段不在航天模板白名单中' : '数值目标越界，请确认下方替代值', 'err');
+        return;
+      }
       const map = {
         rate_limited: '请求太快了，请等一分钟再试',
         global_token_budget: '今日全站额度已用完，请明天再来',
@@ -297,7 +416,6 @@
         bad_prompt: '描述不合法（4-300 字，不要尖括号）',
         payload_too_large: '内容过长',
         poll_timeout: '等待超时，请刷新页面查看结果',
-        ledger_unavailable: '服务正在维护（记账不可用），请稍后再试',
         ledger_unavailable: '服务正在维护（记账不可用），请稍后再试',
       };
       const invalidSpace = e.message.startsWith('invalid_space_patch');
