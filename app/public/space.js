@@ -1,5 +1,6 @@
 /* Lightweight Canvas lander. Flight and touchdown rules draw on Spacer's Vector Lander. */
 (() => {
+  const BUILD = 'fs06';
   const W = 960, H = 540, PAD_Y = 444;
   const CENTER = W / 2;
   const SAFE = { training: [52, 35, 26], standard: [36, 26, 20], expert: [25, 18, 12] };
@@ -45,7 +46,7 @@
     return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
   }
 
-  function mount(canvas, level, cb) {
+  function prepareFlight(level, cb) {
     stop();
     const left = CENTER - level.padWidth / 2;
     const right = CENTER + level.padWidth / 2;
@@ -55,10 +56,15 @@
       [left, PAD_Y], [right, PAD_Y],
       ...heights.slice(3).map((y, i) => [right + (W - right) * (i + 1) / 4, y]),
     ];
-    const listeners = new AbortController();
-    state = { canvas, ctx: canvas.getContext('2d'), level, cb, left, right, ground, listeners,
-      backdrop: buildBackdrop(level.visual, ground),
+    state = { level, cb, left, right, ground,
       seedBase: (Math.floor(performance.now() * 1000) ^ 0x9e3779b9) | 0, runIndex: 0 };
+  }
+
+  function mount(canvas, level, cb) {
+    prepareFlight(level, cb);
+    const listeners = new AbortController();
+    Object.assign(state, { ctx: canvas.getContext('2d'), listeners,
+      backdrop: buildBackdrop(level.visual, state.ground) });
     const keyboard = (event, down) => {
       const key = event.key.toLowerCase();
       if (!Object.hasOwn(KEYS, key)) return;
@@ -87,8 +93,10 @@
 
   function stop() {
     if (!state) return;
-    cancelAnimationFrame(frame);
-    state.listeners.abort();
+    if (state.listeners) {
+      cancelAnimationFrame(frame);
+      state.listeners.abort();
+    }
     state = null;
   }
 
@@ -102,7 +110,7 @@
     });
     state.cb.onPhase?.('ready');
     hud();
-    draw();
+    if (state.ctx) draw();
   }
 
   function start() {
@@ -118,12 +126,18 @@
     else state.touch.delete(name);
   }
 
+  function advance(seconds) {
+    if (state.phase !== 'running') return;
+    const dt = Math.max(0, Math.min(seconds || 0, 0.034));
+    update(dt / 2);
+    if (state.phase === 'running') update(dt / 2);
+  }
+
   function tick(now) {
-    const dt = Math.max(0, Math.min((now - state.last) / 1000 || 0, 0.034));
+    const seconds = (now - state.last) / 1000;
     state.last = now;
     if (state.phase === 'running' && !document.hidden) {
-      update(dt / 2);
-      if (state.phase === 'running') update(dt / 2);
+      advance(seconds);
       hud();
     }
     draw();
@@ -409,7 +423,9 @@
     ctx.restore();
   }
 
-  window.VplaySpace = {
+  globalThis.VplaySpace = {
+    build: BUILD,
+    geometry: Object.freeze({ center: CENTER, padY: PAD_Y }),
     mount, stop, start, restart, setInput,
     lastSpawn: () => (state && state.spawn) || null,
     // 只读遥测，供自动化测试与调试使用（不参与游戏逻辑）
@@ -420,4 +436,12 @@
       level: state.level ? { padWidth: state.level.padWidth, visual: state.level.visual, difficulty: state.level.difficulty, gravity: state.level.gravity, wind: state.level.wind } : null,
     } : null),
   };
+
+  if (typeof document === 'undefined') {
+    globalThis.VplaySpace.mountSimulation = (level, cb) => {
+      prepareFlight(level, cb);
+      restart();
+    };
+    globalThis.VplaySpace.stepSimulation = advance;
+  }
 })();

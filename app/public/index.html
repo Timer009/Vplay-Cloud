@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Vplay Studio · AI 原生游戏创作在线体验</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="/styles.css?v=fastsprint-themes" />
+<link rel="stylesheet" href="/styles.css?v=fs06" />
 <script src="/viewport-mode.js"></script>
 </head>
 <body>
@@ -28,7 +28,10 @@
 <main class="layout">
   <section class="panel stage">
     <div class="stage__head">
-      <h1 id="levelTitle">航天着陆 · 静海</h1>
+      <div class="stage__identity">
+        <span id="levelKind">场景</span>
+        <h1 id="levelTitle">航天着陆 · 静海</h1>
+      </div>
       <div class="stage__meta">
         <select id="template" class="ghost" aria-label="游戏模板" disabled>
           <option value="space">航天着陆</option>
@@ -97,27 +100,23 @@
 
     <button id="feedbackBtn" class="ghost" type="button" hidden>反馈试玩并继续修正</button>
 
-    <div id="diffPanel" class="diff" hidden>
-      <h3 id="diffTitle">AI 这次改了什么</h3>
-      <div id="diffRows" class="diff__rows"></div>
-      <div id="keptRow" class="diff__kept" hidden></div>
-    </div>
   </section>
 
   <aside class="panel controls">
-    <h2>用一句话改游戏</h2>
-    <p class="muted">在线参数级创作 · 受控参数编辑。模型只修改当前模板的受控参数；完整源码级 Agent 创作请使用 Vplay Studio Full。</p>
+    <h2>AI 创作工作台</h2>
 
     <div class="chips" id="taskChips" role="group" aria-label="任务类型">
-      <button class="chip is-on" data-task="level" type="button">关卡</button>
-      <button class="chip" data-task="physics" type="button">手感</button>
-      <button class="chip" data-task="difficulty" type="button">难度</button>
-      <button class="chip" data-task="theme" type="button">视觉</button>
+      <button class="chip is-on" data-task="level" type="button" aria-pressed="true">关卡</button>
+      <button class="chip" data-task="physics" type="button" aria-pressed="false">手感</button>
+      <button class="chip" data-task="difficulty" type="button" aria-pressed="false">难度</button>
+      <button class="chip" data-task="theme" type="button" aria-pressed="false">视觉</button>
     </div>
+    <p id="taskDescription" class="muted task-description" aria-live="polite"></p>
+    <div id="promptSuggestions" class="prompt-suggestions" role="group" aria-label="推荐指令"></div>
 
     <label class="field">
       <span>描述你想要的改动</span>
-      <textarea id="prompt" rows="3" maxlength="300" placeholder="例：加三段需要连续跳跃的窄平台，终点前放一个高台"></textarea>
+      <textarea id="prompt" rows="3" maxlength="300"></textarea>
       <small id="promptCount" class="muted">0 / 300</small>
     </label>
 
@@ -129,18 +128,44 @@
     <button id="newCreationBtn" class="ghost" type="button">新建创作（默认参数）</button>
     <div id="status" class="status" role="status" aria-live="polite"></div>
 
-    <div id="sampleSection" hidden>
-      <hr />
-      <h3>样例关卡 <span class="muted">（预置，非 AI 生成）</span></h3>
+    <details id="sampleSection" class="workbench-group" hidden>
+      <summary>样例关卡</summary>
       <div id="samples" class="samples"></div>
-    </div>
+    </details>
 
-    <hr />
-    <dl class="kv">
-      <dt>AI 服务</dt><dd id="kvMode">-</dd>
-      <dt>并发上限</dt><dd id="kvConc">-</dd>
-      <dt>每人每日</dt><dd id="kvDaily">-</dd>
-    </dl>
+    <details class="workbench-group" open>
+      <summary>当前参数与差异</summary>
+      <dl id="currentParams" class="current-params"></dl>
+      <div id="diffPanel" class="diff" hidden>
+        <h3 id="diffTitle">本次修改</h3>
+        <p id="diffOrigin" class="muted diff-origin"></p>
+        <div id="diffRows" class="diff__rows"></div>
+        <div id="keptRow" class="diff__kept" hidden></div>
+      </div>
+    </details>
+
+    <details class="workbench-group" open>
+      <summary>自动试玩验证</summary>
+      <div class="verify-actions">
+        <label for="verifySeed">种子</label>
+        <input id="verifySeed" type="number" inputmode="numeric" min="1" max="2147483647" step="1" value="1" />
+        <button id="verifyBtn" class="ghost" type="button" disabled>自动试玩验证</button>
+        <button id="verifyCancel" class="ghost" type="button" hidden>取消</button>
+      </div>
+      <p id="verifyStatus" class="muted verify-status" role="status" aria-live="polite">规则控制器使用当前关卡参数，不消耗 AI 额度。</p>
+      <dl id="verifyMetrics" class="current-params" hidden></dl>
+      <button id="verifyFeedback" class="ghost" type="button" hidden>根据验证结果继续修正</button>
+    </details>
+
+    <details class="workbench-group">
+      <summary>AI 服务信息</summary>
+      <dl class="kv">
+        <dt>AI 服务</dt><dd id="kvMode">-</dd>
+        <dt>速率限制</dt><dd id="kvRate">-</dd>
+        <dt>并发上限</dt><dd id="kvConc">-</dd>
+        <dt>每人每日</dt><dd id="kvDaily">-</dd>
+      </dl>
+    </details>
   </aside>
 </main>
 
@@ -150,8 +175,9 @@
 
 <script src="/game.js?v=f01.0.0-rc4"></script>
 <script src="/touch.js?v=f01.0.0-rc4"></script>
-<script src="/space.js?v=fastsprint-themes"></script>
+<script src="/space.js?v=fs06"></script>
 <script src="/preview.js?v=f01.0.0-rc4"></script>
-<script src="/app.js?v=fastsprint-themes"></script>
+<script src="/autoplay-ui.js?v=fs06"></script>
+<script src="/app.js?v=fs06"></script>
 </body>
 </html>

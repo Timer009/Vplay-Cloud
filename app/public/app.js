@@ -17,6 +17,8 @@
   const spaceOptions = el('spaceOptions');
   const spacePresets = el('spacePresets');
   const spaceVisual = el('spaceVisual');
+  const promptField = el('prompt');
+  const suggestions = el('promptSuggestions');
 
   const FIELD_LABEL = {
     thrust: '推力', fuel: '燃料', wind: '侧风', padWidth: '着陆台宽度',
@@ -24,11 +26,40 @@
     sky: '天空色', ground: '地面色', accent: '强调色',
     gravity: '重力', moveSpeed: '移动速度', jumpVelocity: '跳跃力',
     timeLimitSec: '限时(秒)', lives: '生命',
-    platforms: '平台数', coins: '金币数', hazards: '陷阱数',
+    platforms: '平台数', coins: '金币数', hazards: '陷阱数', goal: '终点位置',
   };
   const KEEP_LABEL = { hazards: '陷阱', coins: '金币', platforms: '平台' };
+  const SPACE_FIELDS = ['gravity', 'thrust', 'fuel', 'wind', 'padWidth', 'difficulty', 'terrain', 'visual'];
+  const LUMEN_FIELDS = ['gravity', 'moveSpeed', 'jumpVelocity', 'timeLimitSec', 'lives',
+    'platforms', 'coins', 'hazards', 'sky', 'ground', 'accent', 'goal'];
+  const TERRAIN_LABEL = { plain: '平原', craters: '陨石坑', ridge: '山脊' };
+  const DIFFICULTY_LABEL = { training: '训练', standard: '标准', expert: '专家' };
+  const WORKBENCH = {
+    space: {
+      level: ['调整着陆台和周围地形。', '加宽着陆台', '改为崎岖山脊地形', '设计适合新手的着陆关卡'],
+      physics: ['调整飞船的重力、推力、侧风和燃料。', '降低重力，增强推力', '减弱侧风', '增加燃料'],
+      difficulty: ['调整着陆容错，设置练习或挑战目标。', '调整为训练难度', '缩小着陆台，增强侧风', '增加挑战，保留足够燃料'],
+      theme: ['调整着陆地点的视觉风格。', '切换到木卫一火山主题', '换成欧罗巴冰蓝风格', '改成火星主题，其他参数保持不变'],
+    },
+    lumen: {
+      level: ['布置平台、金币、陷阱和终点。', '加三段可连续跳跃的窄平台', '在高台上布置金币', '让终点前的最后一跳更短'],
+      physics: ['调整奔跑速度、重力和跳跃力度。', '让角色跑得更快', '提高跳跃力度', '降低重力，让跳跃更轻盈'],
+      difficulty: ['调整生命、限时和障碍密度。', '增加生命，延长限时', '减少陷阱，保留金币', '缩短限时，保留平台布局'],
+      theme: ['调整天空、地面和强调色。', '把天空改成深紫色', '把地面改成深蓝色', '用青绿色作为强调色'],
+    },
+  };
 
   const setText = (id, v) => { const e = el(id); if (e) e.textContent = v; };
+  const autoplay = window.VplayAutoplay.attach((draft) => {
+    setDraft(draft);
+    setStatus('已填入验证反馈，可编辑后手动生成。');
+  });
+
+  function setDraft(text) {
+    promptField.value = text;
+    promptField.dispatchEvent(new Event('input'));
+    promptField.focus();
+  }
 
   function setStatus(msg, kind) {
     statusEl.textContent = msg || '';
@@ -93,7 +124,6 @@
         body: JSON.stringify({ level: saved.level, appVersion: saved.version || '' }),
       });
       const level = body.level;
-      state.level = level;
       state.baseJobId = null;
       state.sampleId = null;
       el('template').value = 'space';
@@ -121,7 +151,10 @@
     state.baseLevel = level;
     state.result = '';
     updateSpaceOptions(level);
+    renderCurrentParams(level);
+    autoplay.update(level);
     el('feedbackBtn').hidden = false;
+    setText('levelKind', level.template === 'space' ? '场景' : '关卡');
     el('levelTitle').textContent = level.title || 'Untitled';
     setSource(label, kind);
     overlay.hidden = true;
@@ -144,22 +177,53 @@
       gravity: lv?.physics?.gravity, moveSpeed: lv?.physics?.moveSpeed, jumpVelocity: lv?.physics?.jumpVelocity,
       timeLimitSec: lv?.rules?.timeLimitSec, lives: lv?.rules?.lives,
       platforms: (L.platforms || []).length, coins: (L.coins || []).length, hazards: (L.hazards || []).length,
+      goal: L.goal?.join(' / '),
     };
   }
 
-  function renderDiff(before, after, adjustments) {
+  function displayValue(key, value) {
+    if (key === 'terrain') return TERRAIN_LABEL[value] || value;
+    if (key === 'visual') return state.meta?.spaceVisuals[value] || value;
+    if (key === 'difficulty') return DIFFICULTY_LABEL[value] || value;
+    if (key === 'wind' && value !== 0) return `${Math.abs(value)} 向${value > 0 ? '右' : '左'}`;
+    return String(value);
+  }
+
+  function renderCurrentParams(level) {
+    const values = flatten(level);
+    const fields = level.template === 'space' ? SPACE_FIELDS : LUMEN_FIELDS;
+    const items = fields.map((key) => {
+      const item = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = FIELD_LABEL[key];
+      dd.dataset.param = key;
+      dd.textContent = displayValue(key, values[key]);
+      item.append(dt, dd);
+      return item;
+    });
+    el('currentParams').replaceChildren(...items);
+  }
+
+  function renderDiff(before, after, origin, adjustments) {
     const a = flatten(before);
     const b = flatten(after);
     const rows = [];
     for (const k of Object.keys(FIELD_LABEL)) {
       if (a[k] === undefined || b[k] === undefined) continue;
-      if (String(a[k]) === String(b[k])) continue;
-      rows.push([FIELD_LABEL[k], String(a[k]), String(b[k])]);
+      if (a[k] !== b[k]) {
+        rows.push([FIELD_LABEL[k], displayValue(k, a[k]), displayValue(k, b[k])]);
+      } else if (Object.hasOwn(KEEP_LABEL, k) &&
+          JSON.stringify(before.level?.[k]) !== JSON.stringify(after.level?.[k])) {
+        rows.push([FIELD_LABEL[k].replace(/数$/, ''), String(a[k]), `${b[k]} · 布局已调整`]);
+      }
     }
     const panel = el('diffPanel');
     const box = el('diffRows');
     box.innerHTML = '';
     panel.hidden = false;
+    panel.closest('details').open = true;
+    setText('diffOrigin', origin);
     if (!rows.length) {
       const p = document.createElement('p');
       p.className = 'muted';
@@ -208,13 +272,14 @@
   }
 
   function applySpaceOption(level, label, detail) {
+    const before = state.level;
     state.baseJobId = null;
     state.sampleId = null;
     state.numeric = null;
     hideNumericHint();
     play(level, label, 'sample');
     saveCreativeState(level);
-    el('diffPanel').hidden = true;
+    renderDiff(before, level, label + '（手动）');
     setStatus(`已应用${detail}。可直接试玩或继续用一句话修改。`, 'ok');
   }
 
@@ -273,7 +338,6 @@
 
       const badge = el('modeBadge');
       if (meta.degraded) {
-        setText('diffTitle', '本次参数变化（降级生成）');
         badge.textContent = '降级模式 · 未接模型';
         badge.className = 'badge badge--warn';
         el('banner').hidden = false;
@@ -318,11 +382,21 @@
   }
 
   function updateTemplateUi() {
-    const space = el('template').value === 'space';
+    const template = el('template').value;
+    const space = template === 'space';
     el('sampleSection').hidden = space;
-    el('prompt').placeholder = space
-      ? '例：降低重力、加宽着陆台，换成火星峡谷配色'
-      : '例：加三段需要连续跳跃的窄平台，终点前放一个高台';
+    const [description, ...examples] = WORKBENCH[template][state.task];
+    setText('taskDescription', description);
+    promptField.placeholder = '例如：' + examples[0];
+    suggestions.replaceChildren(...examples.map((text) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'prompt-suggestion';
+      button.textContent = text;
+      button.disabled = state.busy;
+      button.addEventListener('click', () => setDraft(text));
+      return button;
+    }));
   }
 
   async function loadPreview(url, sampleId = null) {
@@ -340,7 +414,10 @@
       el('diffPanel').hidden = true;
       setStatus('输入一句改动描述，点「生成修改」');
     } catch (e) {
-      if (state.level) el('template').value = state.level.template === 'space' ? 'space' : 'lumen';
+      if (state.level) {
+        el('template').value = state.level.template === 'space' ? 'space' : 'lumen';
+        updateTemplateUi();
+      }
       setStatus('关卡加载失败：' + e.message, 'err');
     } finally {
       setBusy(false);
@@ -370,10 +447,7 @@
 
   el('feedbackBtn').addEventListener('click', () => {
     if (state.busy) return;
-    const prompt = el('prompt');
-    prompt.value = state.result ? `试玩结果：${state.result}\n希望调整：` : '';
-    prompt.dispatchEvent(new Event('input'));
-    prompt.focus();
+    setDraft(state.result ? `试玩结果：${state.result}\n希望调整：` : '');
     setStatus('补充你的试玩感受，生成修改将基于当前试玩版本');
   });
 
@@ -381,8 +455,12 @@
     if (state.busy) return;
     const b = e.target.closest('.chip');
     if (!b) return;
-    for (const c of el('taskChips').querySelectorAll('.chip')) c.classList.toggle('is-on', c === b);
+    for (const c of el('taskChips').querySelectorAll('.chip')) {
+      c.classList.toggle('is-on', c === b);
+      c.setAttribute('aria-pressed', String(c === b));
+    }
     state.task = b.dataset.task;
+    updateTemplateUi();
   });
 
   el('prompt').addEventListener('input', (e) => {
@@ -416,6 +494,8 @@
     goBtn.textContent = v ? '生成中…' : '生成修改';
     el('prompt').disabled = v;
     for (const c of el('taskChips').querySelectorAll('.chip')) c.disabled = v;
+    for (const button of suggestions.children) button.disabled = v;
+    autoplay.setBusy(v);
   }
 
   goBtn.addEventListener('click', async () => {
@@ -441,18 +521,18 @@
       const deterministic = Boolean(job.deterministic || job.numeric?.onlyNumeric);
       const mixed = Boolean(job.numeric && !deterministic);
       const label = deterministic ? '确定性计算（未调用模型）' :
-        mixed ? 'AI + 程序数值' :
-        state.meta?.degraded ? '降级生成（未接模型）' : 'AI 生成';
+        state.meta?.degraded ? (mixed ? '本地降级 + 程序数值' : '本地降级（未接模型）') :
+        mixed ? '真实模型 + 程序数值' : '真实模型生成';
       state.baseJobId = job.id;
       state.numeric = job.numeric || null;
       play(job.level, label, deterministic ? 'base' : 'ai');
       saveCreativeState(job.level);
-      renderDiff(baseSnapshot, job.level, job.adjustments);
+      renderDiff(baseSnapshot, job.level, label, job.adjustments);
       const tok = !state.meta?.degraded && !deterministic && job.tokens ? ` · ${job.tokens} tokens` : '';
       if (deterministic) {
         setStatus(`完成 · 数值由程序确定性计算，未调用模型${job.numeric?.field ? '（' + job.numeric.field + ' → ' + job.numeric.finalValue + '）' : ''}`, 'ok');
       } else if (mixed) {
-        setStatus(`完成 · 数值由程序计算，其余由 AI 生成${tok} · 可立即试玩并继续修正`, 'ok');
+        setStatus(`完成 · ${label}${tok} · 可立即试玩并继续修正`, 'ok');
       } else {
         setStatus(`完成${tok} · 可立即试玩并继续修正`, 'ok');
       }
@@ -540,5 +620,6 @@
     }
   });
 
+  updateTemplateUi();
   boot();
 })();

@@ -57,7 +57,7 @@ function securityHeaders(res) {
   // frame-ancestors 只放行魔搭创空间的父页面（含子域），其余一律拒绝。
   // 注意：不能用 *，否则任何站点都能嵌。
   res.setHeader('Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; "
     + "frame-ancestors 'self' https://modelscope.cn https://www.modelscope.cn https://*.modelscope.cn");
 }
 
