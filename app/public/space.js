@@ -7,6 +7,8 @@
     moon: ['#080e21', '#222e4a', '#92a8d4', '#7af4d7'],
     mars: ['#23101a', '#67392e', '#ff996d', '#ffe18c'],
     ice: ['#06182e', '#234f73', '#91ddff', '#bbf8ff'],
+    europa: ['#06132a', '#16476b', '#a0e6ff', '#e1ffff'],
+    io: ['#240b1a', '#391a24', '#ff914f', '#ffde8c'],
   };
   const TERRAIN = {
     plain: [472, 478, 472, 481, 474, 479, 474],
@@ -55,6 +57,7 @@
     ];
     const listeners = new AbortController();
     state = { canvas, ctx: canvas.getContext('2d'), level, cb, left, right, ground, listeners,
+      backdrop: buildBackdrop(level.visual, ground),
       seedBase: (Math.floor(performance.now() * 1000) ^ 0x9e3779b9) | 0, runIndex: 0 };
     const keyboard = (event, down) => {
       const key = event.key.toLowerCase();
@@ -184,17 +187,157 @@
     });
   }
 
-  function draw() {
-    const { ctx, level, ground, left, right, ship, firing } = state;
-    const [sky, soil, edge, accent] = PALETTE[level.visual];
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+  function drawStars(ctx) {
     ctx.fillStyle = '#b9c7e7';
     for (let i = 0; i < 72; i++) {
       ctx.globalAlpha = (25 + i % 70) / 100;
       ctx.fillRect((i * 137.53) % W, (i * 71.33 + 27) % 410, i % 5 === 0 ? 2 : 1, 2);
     }
     ctx.globalAlpha = 1;
+  }
+
+  function polygon(ctx, points, colour) {
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for (const point of points.slice(1)) ctx.lineTo(...point);
+    ctx.closePath();
+    ctx.fillStyle = colour;
+    ctx.fill();
+  }
+
+  function skyGradient(ctx, stops) {
+    const sky = ctx.createLinearGradient(0, 0, 0, 460);
+    for (const [position, colour] of stops) sky.addColorStop(position, colour);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    drawStars(ctx);
+  }
+
+  function drawEuropaSky(ctx) {
+    skyGradient(ctx, [[0, '#06132a'], [.56, '#164368'], [.84, '#88d0e9'], [1, '#d3f6f8']]);
+    const atmosphere = ctx.createRadialGradient(746, 136, 76, 746, 136, 134);
+    atmosphere.addColorStop(0, '#67cfff58');
+    atmosphere.addColorStop(1, '#67cfff00');
+    ctx.fillStyle = atmosphere;
+    ctx.fillRect(610, 0, 272, 272);
+
+    const planet = ctx.createRadialGradient(710, 97, 6, 756, 146, 110);
+    planet.addColorStop(0, '#f1feff');
+    planet.addColorStop(.55, '#9dd8ee');
+    planet.addColorStop(.84, '#4e8dbb');
+    planet.addColorStop(1, '#1b395b');
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(746, 136, 94, 0, Math.PI * 2);
+    ctx.fillStyle = planet;
+    ctx.fill();
+    ctx.clip();
+    ctx.translate(746, 136);
+    ctx.rotate(-.28);
+    for (const [y, width, colour] of [
+      [-55, 7, '#f0fbff73'], [-31, 14, '#537ea14a'], [-8, 9, '#e7fbff69'],
+      [13, 18, '#416d9b55'], [39, 8, '#daf7ff6e'], [56, 13, '#2d5a8b5e'],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(-106, y);
+      ctx.bezierCurveTo(-35, y + 19, 36, y + 19, 106, y);
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    polygon(ctx, [[0, 367], [144, 325], [212, 342], [369, 295], [474, 348], [586, 319],
+      [676, 350], [805, 296], [960, 346], [960, 471], [0, 471]], '#4d86a7');
+    polygon(ctx, [[0, 383], [144, 325], [118, 366], [211, 369], [369, 295], [337, 351],
+      [474, 348], [586, 319], [609, 374], [805, 296], [776, 351], [960, 346], [960, 471], [0, 471]], '#7bbed4');
+    polygon(ctx, [[0, 398], [126, 380], [266, 409], [415, 376], [539, 394],
+      [701, 358], [843, 400], [960, 370], [960, 480], [0, 480]], '#377a9c');
+  }
+
+  function drawIoSky(ctx) {
+    skyGradient(ctx, [[0, '#240b1a'], [.48, '#581e30'], [.78, '#d15939'], [1, '#fcac59']]);
+    const haze = ctx.createRadialGradient(215, 326, 9, 215, 326, 212);
+    haze.addColorStop(0, '#ffd371b3');
+    haze.addColorStop(1, '#ff733a00');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 110, 440, 346);
+
+    // The edges of the plume diffuse into the warm sky.
+    for (const [x, y, radius] of [[218, 290, 40], [198, 250, 61], [174, 218, 71], [114, 185, 87]]) {
+      const smoke = ctx.createRadialGradient(x, y, 4, x, y, radius);
+      smoke.addColorStop(0, '#2a1024b5');
+      smoke.addColorStop(1, '#2a102400');
+      ctx.fillStyle = smoke;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+
+    polygon(ctx, [[0, 407], [107, 365], [218, 338], [370, 398], [517, 357], [620, 391],
+      [739, 334], [784, 331], [833, 374], [960, 382], [960, 470], [0, 470]], '#6e2632');
+    polygon(ctx, [[0, 416], [84, 392], [158, 363], [201, 309], [229, 312], [279, 363],
+      [360, 397], [507, 434], [0, 480]], '#311727');
+    polygon(ctx, [[201, 309], [229, 312], [279, 363], [360, 397], [290, 389],
+      [246, 368], [225, 338], [176, 371]], '#6b2a31');
+    polygon(ctx, [[201, 309], [229, 312], [241, 334], [235, 332], [252, 357],
+      [232, 340], [223, 318], [207, 317], [188, 339]], '#ff9b49');
+    for (let i = 0; i < 21; i++) {
+      ctx.fillStyle = i % 3 === 0 ? '#ffce83' : '#ef714d';
+      ctx.fillRect(159 + (i * 17) % 108, 270 + (i * 13) % 45, i % 3 + 1, 2);
+    }
+  }
+
+  function drawGroundLayers(ctx, ground, visual, soil, edge) {
+    ctx.beginPath();
+    ctx.moveTo(...ground[0]);
+    for (const point of ground.slice(1)) ctx.lineTo(...point);
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = soil;
+    ctx.fillRect(0, 375, W, H - 375);
+
+    if (visual === 'europa') {
+      polygon(ctx, [[0, 394], [160, 464], [346, 450], [509, 475], [735, 451],
+        [960, 389], [960, 481], [746, 500], [530, 495], [340, 482], [151, 494], [0, 471]], '#529cbf');
+      polygon(ctx, [[0, 469], [151, 494], [340, 482], [530, 495], [746, 500],
+        [960, 481], [960, 510], [742, 529], [512, 511], [282, 521], [0, 500]], '#2c6d94');
+      for (const [x, y] of [[45, 442], [213, 466], [690, 452], [854, 454]]) {
+        polygon(ctx, [[x, y], [x + 28, y + 34], [x + 16, y + 55], [x + 47, y + 92],
+          [x + 7, y + 57], [x + 18, y + 35]], '#adeaffb8');
+      }
+    } else {
+      polygon(ctx, [[0, 434], [122, 448], [221, 503], [314, 518], [379, 540],
+        [253, 540], [185, 517], [90, 479], [0, 477]], '#a73d37');
+      polygon(ctx, [[0, 453], [100, 466], [202, 509], [288, 526], [334, 540],
+        [282, 540], [193, 519], [96, 477], [0, 470]], '#ff8a3e');
+      polygon(ctx, [[960, 446], [830, 477], [775, 486], [719, 516], [654, 540],
+        [743, 540], [811, 505], [960, 489]], '#b74c35');
+      polygon(ctx, [[960, 467], [835, 489], [785, 505], [736, 532],
+        [810, 509], [858, 500], [960, 478]], '#ffc05a');
+    }
+  }
+
+  function buildBackdrop(visual, ground) {
+    if (visual !== 'europa' && visual !== 'io') return null;
+    const layer = document.createElement('canvas');
+    layer.width = W;
+    layer.height = H;
+    const ctx = layer.getContext('2d');
+    const [, soil, edge] = PALETTE[visual];
+    if (visual === 'europa') drawEuropaSky(ctx);
+    else drawIoSky(ctx);
+    drawGroundLayers(ctx, ground, visual, soil, edge);
+    return layer;
+  }
+
+  function drawClassicBackdrop(ctx, ground, sky, soil, edge) {
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    drawStars(ctx);
     const glow = ctx.createRadialGradient(760, 130, 12, 805, 160, 118);
     glow.addColorStop(0, edge);
     glow.addColorStop(1, soil);
@@ -212,7 +355,13 @@
     ctx.closePath();
     ctx.fillStyle = soil;
     ctx.fill();
+  }
 
+  function draw() {
+    const { ctx, level, ground, left, right, ship, firing, backdrop } = state;
+    const [sky, soil, edge, accent] = PALETTE[level.visual];
+    if (backdrop) ctx.drawImage(backdrop, 0, 0);
+    else drawClassicBackdrop(ctx, ground, sky, soil, edge);
     ctx.save();
     ctx.strokeStyle = accent;
     ctx.setLineDash([6, 12]);

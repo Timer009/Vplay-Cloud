@@ -1,3 +1,11 @@
+export const SPACE_VISUALS = Object.freeze({
+  moon: '月面',
+  mars: '火星',
+  ice: '冰原',
+  europa: '欧罗巴冰蓝',
+  io: '木卫一火山',
+});
+
 // The same allowlist defines the server validator and model prompt.
 export const SPACE_LIMITS = Object.freeze({
   gravity: [28, 65],
@@ -6,7 +14,7 @@ export const SPACE_LIMITS = Object.freeze({
   wind: [-6, 6],
   padWidth: [100, 340],
   terrain: ['plain', 'craters', 'ridge'],
-  visual: ['moon', 'mars', 'ice'],
+  visual: Object.freeze(Object.keys(SPACE_VISUALS)),
   difficulty: ['training', 'standard', 'expert'],
 });
 const limits = SPACE_LIMITS;
@@ -17,12 +25,39 @@ export const SPACE_LEVEL = Object.freeze({
   terrain: 'craters', visual: 'moon', difficulty: 'training',
 });
 
+export const SPACE_PRESETS = [
+  {
+    id: 'moon-training',
+    description: '入门 · 宽着陆台',
+    level: normalizeSpaceLevel({
+      ...SPACE_LEVEL, title: '月面训练', gravity: 32, thrust: 145, fuel: 120, padWidth: 330,
+    }),
+  },
+  {
+    id: 'mars-crosswind',
+    description: '进阶 · 强右侧风',
+    level: normalizeSpaceLevel({
+      ...SPACE_LEVEL, title: '火星侧风', gravity: 44, thrust: 150, fuel: 105, wind: 6,
+      padWidth: 190, terrain: 'ridge', visual: 'mars', difficulty: 'standard',
+    }),
+  },
+  {
+    id: 'europa-icefield',
+    description: '低重力 · 冰原',
+    level: normalizeSpaceLevel({
+      ...SPACE_LEVEL, title: '欧罗巴冰原', gravity: 28, thrust: 125, fuel: 92, wind: -1,
+      padWidth: 215, terrain: 'plain', visual: 'europa', difficulty: 'standard',
+    }),
+  },
+];
+
 export const SPACE_PROMPT = `You are Vplay, a 2D spacecraft landing game designer.
 Output one flat JSON object with only the requested changes. No code, markdown, title or template fields.
 Allowed fields: ${Object.entries(limits).map(([k, values]) =>
   typeof values[0] === 'number' ? `${k} (number, ${values.join(' to ')})` : `${k} (${values.join(' | ')})`
 ).join('; ')}.
 Positive wind pushes right. Higher difficulty tightens safe touchdown speed and angle.
+Visual names: ${Object.entries(SPACE_VISUALS).map(([id, label]) => `${id} = ${label}`).join(', ')}.
 Omitted fields keep their current values. Interpret the request in the context of the current level.`;
 
 export function applySpacePatch(base, patch) {

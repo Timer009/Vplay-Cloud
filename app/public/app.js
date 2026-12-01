@@ -14,6 +14,9 @@
   const startOverlay = el('startOverlay');
   const numericHint = el('numericHint');
   const numericMessage = el('numericMessage');
+  const spaceOptions = el('spaceOptions');
+  const spacePresets = el('spacePresets');
+  const spaceVisual = el('spaceVisual');
 
   const FIELD_LABEL = {
     thrust: '推力', fuel: '燃料', wind: '侧风', padWidth: '着陆台宽度',
@@ -77,7 +80,7 @@
     try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   }
 
-  async function restoreCreativeState(meta) {
+  async function restoreCreativeState() {
     let saved;
     try {
       saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -117,6 +120,7 @@
     state.level = level;
     state.baseLevel = level;
     state.result = '';
+    updateSpaceOptions(level);
     el('feedbackBtn').hidden = false;
     el('levelTitle').textContent = level.title || 'Untitled';
     setSource(label, kind);
@@ -203,10 +207,65 @@
     return body;
   }
 
+  function applySpaceOption(level, label, detail) {
+    state.baseJobId = null;
+    state.sampleId = null;
+    state.numeric = null;
+    hideNumericHint();
+    play(level, label, 'sample');
+    saveCreativeState(level);
+    el('diffPanel').hidden = true;
+    setStatus(`已应用${detail}。可直接试玩或继续用一句话修改。`, 'ok');
+  }
+
+  function initSpaceOptions(meta) {
+    for (const [id, label] of Object.entries(meta.spaceVisuals)) {
+      spaceVisual.add(new Option(label, id));
+    }
+    for (const { id, description, level } of meta.spacePresets) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'space-preset';
+      button.dataset.preset = id;
+      const name = document.createElement('strong');
+      name.textContent = level.title;
+      const detail = document.createElement('small');
+      detail.textContent = description;
+      button.append(name, detail);
+      button.addEventListener('click', () => {
+        if (state.busy || state.level?.template !== 'space') return;
+        applySpaceOption(level, '场景预设', level.title);
+      });
+      spacePresets.appendChild(button);
+    }
+  }
+
+  function updateSpaceOptions(level) {
+    const isSpace = level.template === 'space';
+    spaceOptions.hidden = !isSpace;
+    startOverlay.classList.toggle('overlay--space-preview', isSpace);
+    if (!isSpace) return;
+    spaceVisual.value = level.visual;
+    const presets = state.meta.spacePresets;
+    for (const button of spacePresets.children) {
+      const preset = presets.find(({ id }) => id === button.dataset.preset);
+      const active = Object.entries(preset.level).every(([key, value]) => level[key] === value);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  spaceVisual.addEventListener('change', () => {
+    const visual = spaceVisual.value;
+    if (state.busy || state.level?.template !== 'space' ||
+        !Object.hasOwn(state.meta.spaceVisuals, visual) || visual === state.level.visual) return;
+    applySpaceOption({ ...state.level, visual }, '视觉主题', state.meta.spaceVisuals[visual]);
+  });
+
   async function boot() {
     try {
       const meta = await getJson('/api/meta');
       state.meta = meta;
+      initSpaceOptions(meta);
 
       const v = meta.version || 'rc1';
       setText('verBadge', v);
@@ -250,7 +309,7 @@
         wrap.appendChild(b);
       }
 
-      const restored = await restoreCreativeState(meta);
+      const restored = await restoreCreativeState();
       if (!restored) await loadPreview('/api/base-level?template=space');
     } catch (e) {
       setStatus('初始化失败：' + e.message, 'err');
@@ -352,6 +411,8 @@
     el('template').disabled = v;
     el('feedbackBtn').disabled = v;
     for (const button of el('samples').querySelectorAll('button')) button.disabled = v;
+    for (const button of spacePresets.children) button.disabled = v;
+    spaceVisual.disabled = v;
     goBtn.textContent = v ? '生成中…' : '生成修改';
     el('prompt').disabled = v;
     for (const c of el('taskChips').querySelectorAll('.chip')) c.disabled = v;

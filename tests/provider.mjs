@@ -23,10 +23,14 @@ const stub = http.createServer((req, res) => {
       res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":{"message":"response_format is not supported by this model"}}');
       return;
     }
-    if (stubMode === 'space' || stubMode === 'space-invalid') {
-      const patch = stubMode === 'space-invalid' ? { thrust: 0 } :
-        { gravity: 29, thrust: 145, fuel: 110, wind: -4, padWidth: 320,
-          terrain: 'ridge', visual: 'mars', difficulty: 'expert', template: 'lumen' };
+    const spacePatches = {
+      space: { gravity: 29, thrust: 145, fuel: 110, wind: -4, padWidth: 320,
+        terrain: 'ridge', visual: 'mars', difficulty: 'expert', template: 'lumen' },
+      'space-invalid': { thrust: 0 },
+      'space-io': { visual: 'io' },
+    };
+    if (Object.hasOwn(spacePatches, stubMode)) {
+      const patch = spacePatches[stubMode];
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
         choices: [{ message: { content: JSON.stringify(patch) } }], usage: { total_tokens: 400 },
       }));
@@ -134,6 +138,18 @@ try {
   check('拒绝超出范围的推力并保留模型消耗', invalid.status === 'failed'
     && invalid.error === 'invalid_space_patch: thrust' && invalid.tokens === 400);
   check('无效航天产物不可公开试玩', (await S.get('/api/public/' + invalid.id)).status === 404);
+
+  const europa = meta.spacePresets.find(({ id }) => id === 'europa-icefield').level;
+  stubMode = 'space-io';
+  const themedRequest = { ...spaceRequest, prompt: '换成木卫一火山主题', taskType: 'theme', baseLevel: europa };
+  const themed = await poll(JSON.parse((await S.post('/api/create', themedRequest)).body).jobId);
+  check('模型提示包含新主题且使用欧罗巴预设作为基线',
+    lastBody.messages[0].content.includes('europa | io') && lastBody.messages[0].content.includes('io = 木卫一火山') &&
+    lastBody.messages[1].content.includes(JSON.stringify(europa)));
+  check('自然语言可从预设修改新主题并保留其他参数',
+    themed.status === 'done' && JSON.stringify(themed.level) === JSON.stringify({ ...europa, visual: 'io' }));
+  const shared = JSON.parse((await session(PORT).get('/api/public/' + themed.id)).body);
+  check('独立试玩接口保留生成的新主题', shared.level?.visual === 'io');
 
   const ok = summary('PROVIDER');
   await srv.stop(); stub.close();

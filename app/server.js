@@ -18,7 +18,7 @@ import { loadConfig } from './lib/config.js';
 import { createProvider } from './lib/provider.js';
 import { JobRunner } from './lib/jobs.js';
 import { DEFAULT_LEVEL, RANGES } from './lib/level.js';
-import { SPACE_LEVEL, normalizeSpaceLevel } from './lib/space.js';
+import { SPACE_LEVEL, SPACE_PRESETS, SPACE_VISUALS, normalizeSpaceLevel } from './lib/space.js';
 import { parseNumericIntent } from './lib/numeric-intent.js';
 
 const cfg = loadConfig();
@@ -214,6 +214,8 @@ const server = http.createServer(async (req, res) => {
         model: cfg.model || '',
         tasks: [...TASK_TYPES],
         samples: SAMPLES.map(({ id, title, tag }) => ({ id, title, tag })),
+        spacePresets: SPACE_PRESETS,
+        spaceVisuals: SPACE_VISUALS,
         limits: {
           maxPrompt: 300,
           ratePerMin: cfg.ratePerMin,

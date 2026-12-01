@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Vplay Studio · AI 原生游戏创作在线体验</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="/styles.css?v=f01.0.0-rc4" />
+<link rel="stylesheet" href="/styles.css?v=fastsprint-themes" />
 <script src="/viewport-mode.js"></script>
 </head>
 <body>
@@ -84,6 +84,17 @@
       <span>高度 <b id="altitude">—</b></span>
     </div>
 
+    <section id="spaceOptions" class="space-options" aria-labelledby="spacePresetsTitle" hidden>
+      <div>
+        <h2 id="spacePresetsTitle">场景预设</h2>
+        <div id="spacePresets" class="space-presets"></div>
+      </div>
+      <label class="space-visual">
+        <span>视觉主题</span>
+        <select id="spaceVisual"></select>
+      </label>
+    </section>
+
     <button id="feedbackBtn" class="ghost" type="button" hidden>反馈试玩并继续修正</button>
 
     <div id="diffPanel" class="diff" hidden>
@@ -139,8 +150,8 @@
 
 <script src="/game.js?v=f01.0.0-rc4"></script>
 <script src="/touch.js?v=f01.0.0-rc4"></script>
-<script src="/space.js?v=f01.0.0-rc4"></script>
+<script src="/space.js?v=fastsprint-themes"></script>
 <script src="/preview.js?v=f01.0.0-rc4"></script>
-<script src="/app.js?v=f01.0.0-rc4"></script>
+<script src="/app.js?v=fastsprint-themes"></script>
 </body>
 </html>

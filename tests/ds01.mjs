@@ -29,6 +29,27 @@ try {
   check('meta labels provider without raw openai', meta.providerLabel && meta.providerLabel !== 'openai' && meta.protocol, JSON.stringify(meta));
   check('meta in mock is clearly degraded', meta.mode === 'mock' && meta.degraded === true);
 
+  check('three presets and five themes are published',
+    meta.spacePresets.map(({ id }) => id).join(',') === 'moon-training,mars-crosswind,europa-icefield' &&
+    Object.keys(meta.spaceVisuals).join(',') === 'moon,mars,ice,europa,io');
+  for (const { id, level } of meta.spacePresets) {
+    const res = await sess.post('/api/restore-level', { level });
+    check(`${id} passes server restore with all parameters intact`, res.status === 200 &&
+      JSON.stringify(JSON.parse(res.body).level) === JSON.stringify(level), res.body);
+  }
+  const europa = meta.spacePresets.find(({ id }) => id === 'europa-icefield').level;
+  for (const visual of Object.keys(meta.spaceVisuals)) {
+    const res = await sess.post('/api/restore-level', { level: { ...europa, visual } });
+    check(`${visual} can be restored`, res.status === 200 && JSON.parse(res.body).level.visual === visual);
+  }
+  const invalidTheme = await sess.post('/api/restore-level', { level: { ...europa, visual: 'unknown' } });
+  check('unknown themes remain rejected', invalidTheme.status === 400);
+  const invalidPresetEdit = await sess.post('/api/create', {
+    template: 'space', taskType: 'physics', prompt: '侧风增加2', baseLevel: { ...europa, wind: 7 },
+  });
+  check('a preset-derived base still rejects out-of-range wind', invalidPresetEdit.status === 400 &&
+    JSON.parse(invalidPresetEdit.body).error === 'invalid_base_level');
+
   const beforeRuntime = JSON.parse((await sess.get('/api/runtime')).body);
   const oob = await sess.post('/api/create', { prompt: '重力增加80%', taskType: 'physics', template: 'space' });
   const oobBody = JSON.parse(oob.body);
