@@ -254,9 +254,14 @@ button { font: inherit; cursor: pointer; }
 .verify-status[data-status="PASS"] { color: var(--accent-2); }
 .verify-status[data-status="NOT_PROVEN"], .verify-status[data-status="TIMEOUT"] { color: var(--warn); }
 .verify-status[data-status="ERROR"] { color: #ff8fa3; }
-#verifyFeedback { margin-top: 7px; }
+.challenge-actions, .repair-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+.challenge-actions .muted { flex-basis: 100%; }
+.repair-details { padding: 7px 9px; margin-top: 7px; background: #0e202d; border: 1px solid #29425a; border-radius: 8px; }
+.repair-details h3, .repair-details p { margin: 0; }
+.repair-details #applyRepair { margin-top: 6px; color: var(--accent-2); }
 @media (pointer: coarse), (max-width: 600px) {
-  .prompt-suggestion, .verify-actions button, .verify-actions input { min-height: 44px; }
+  .prompt-suggestion, .verify-actions button, .verify-actions input,
+  .challenge-actions button, .repair-actions button, .repair-details button { min-height: 44px; }
 }
 
 .layout--single { grid-template-columns: minmax(0, 1fr); max-width: 1180px; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Vplay Studio · AI 原生游戏创作在线体验</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="/styles.css?v=fs06" />
+<link rel="stylesheet" href="/styles.css?v=fs07" />
 <script src="/viewport-mode.js"></script>
 </head>
 <body>
@@ -146,6 +146,11 @@
 
     <details class="workbench-group" open>
       <summary>自动试玩验证</summary>
+      <div class="challenge-actions">
+        <button id="repairChallenge" class="ghost" type="button" disabled>加载验证挑战</button>
+        <button id="exitRepairChallenge" class="ghost" type="button" hidden>退出挑战，返回创作</button>
+        <span id="repairChallengeHint" class="muted" hidden>挑战使用临时关卡，退出后返回原关卡与草稿。</span>
+      </div>
       <div class="verify-actions">
         <label for="verifySeed">种子</label>
         <input id="verifySeed" type="number" inputmode="numeric" min="1" max="2147483647" step="1" value="1" />
@@ -154,7 +159,16 @@
       </div>
       <p id="verifyStatus" class="muted verify-status" role="status" aria-live="polite">规则控制器使用当前关卡参数，不消耗 AI 额度。</p>
       <dl id="verifyMetrics" class="current-params" hidden></dl>
-      <button id="verifyFeedback" class="ghost" type="button" hidden>根据验证结果继续修正</button>
+      <div class="repair-actions">
+        <button id="findRepair" class="ghost" type="button" hidden>寻找有效修正</button>
+        <button id="verifyFeedback" class="ghost" type="button" hidden>根据验证结果继续修正</button>
+      </div>
+      <section id="repairDetails" class="repair-details" aria-labelledby="repairHeading" hidden>
+        <h3 id="repairHeading">确定性参数修正</h3>
+        <p id="repairStatus" class="muted" role="status" aria-live="polite"></p>
+        <dl id="repairMetrics" class="current-params" hidden></dl>
+        <button id="applyRepair" class="ghost" type="button" hidden>采用建议并复验</button>
+      </section>
     </details>
 
     <details class="workbench-group">
@@ -177,7 +191,7 @@
 <script src="/touch.js?v=f01.0.0-rc4"></script>
 <script src="/space.js?v=fs06"></script>
 <script src="/preview.js?v=f01.0.0-rc4"></script>
-<script src="/autoplay-ui.js?v=fs06"></script>
-<script src="/app.js?v=fs06"></script>
+<script src="/autoplay-ui.js?v=fs07"></script>
+<script src="/app.js?v=fs07"></script>
 </body>
 </html>

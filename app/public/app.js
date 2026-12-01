@@ -53,7 +53,7 @@
   const autoplay = window.VplayAutoplay.attach((draft) => {
     setDraft(draft);
     setStatus('已填入验证反馈，可编辑后手动生成。');
-  });
+  }, applyValidatedRepair);
 
   function setDraft(text) {
     promptField.value = text;
@@ -93,7 +93,7 @@
   }
 
   function saveCreativeState(level) {
-    if (!level || level.template !== 'space') return;
+    if (state.challenge || !level || level.template !== 'space') return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         v: 1, version: state.meta?.version || '', savedAt: Date.now(),
@@ -108,7 +108,16 @@
   }
 
   function clearCreativeState() {
+    if (state.challenge) return;
     try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  }
+
+  function validateSpaceSnapshot(level, version) {
+    return getJson('/api/restore-level', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ level, appVersion: version || '' }),
+    });
   }
 
   async function restoreCreativeState() {
@@ -118,11 +127,7 @@
     } catch { saved = null; }
     if (!saved?.level) return false;
     try {
-      const body = await getJson('/api/restore-level', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ level: saved.level, appVersion: saved.version || '' }),
-      });
+      const body = await validateSpaceSnapshot(saved.level, saved.version);
       const level = body.level;
       state.baseJobId = null;
       state.sampleId = null;
@@ -140,6 +145,7 @@
   }
 
   function setSource(label, kind) {
+    state.source = { label, kind };
     const tag = el('sourceTag');
     tag.textContent = label;
     tag.className = 'tag' + (kind ? ' tag--' + kind : '');
@@ -153,6 +159,7 @@
     updateSpaceOptions(level);
     renderCurrentParams(level);
     autoplay.update(level);
+    syncChallengeControls();
     el('feedbackBtn').hidden = false;
     setText('levelKind', level.template === 'space' ? '场景' : '关卡');
     el('levelTitle').textContent = level.title || 'Untitled';
@@ -206,6 +213,7 @@
   }
 
   function renderDiff(before, after, origin, adjustments) {
+    state.diff = { before, after, origin, adjustments };
     const a = flatten(before);
     const b = flatten(after);
     const rows = [];
@@ -271,7 +279,7 @@
     return body;
   }
 
-  function applySpaceOption(level, label, detail) {
+  function applySpaceOption(level, label, detail, origin = label + '（手动）') {
     const before = state.level;
     state.baseJobId = null;
     state.sampleId = null;
@@ -279,9 +287,70 @@
     hideNumericHint();
     play(level, label, 'sample');
     saveCreativeState(level);
-    renderDiff(before, level, label + '（手动）');
+    renderDiff(before, level, origin);
     setStatus(`已应用${detail}。可直接试玩或继续用一句话修改。`, 'ok');
   }
+
+  async function applyValidatedRepair(change, stillCurrent) {
+    const base = state.level;
+    if (state.busy || !stillCurrent() || base?.template !== 'space' ||
+        !['gravity', 'thrust', 'fuel', 'wind', 'padWidth'].includes(change.key) ||
+        base[change.key] !== change.before || change.before === change.after) return false;
+    const expected = { ...base, [change.key]: change.after };
+    setBusy(true);
+    try {
+      const { validated, level } = await validateSpaceSnapshot(expected, state.meta?.version);
+      if (!stillCurrent() || state.level !== base) return false;
+      if (!validated || !level || Object.entries(expected).some(([key, value]) => level[key] !== value)) {
+        throw new Error('repair_validation_mismatch');
+      }
+      applySpaceOption(level, '确定性参数修正', '单参数修正', '确定性参数修正（用户确认，未调用模型）');
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function syncChallengeControls() {
+    const inChallenge = Boolean(state.challenge);
+    const load = el('repairChallenge');
+    load.hidden = inChallenge;
+    load.disabled = state.busy || state.level?.template !== 'space' || !state.meta?.spaceRepairChallenge;
+    el('exitRepairChallenge').hidden = !inChallenge;
+    el('exitRepairChallenge').disabled = state.busy;
+    el('repairChallengeHint').hidden = !inChallenge;
+  }
+
+  el('repairChallenge').addEventListener('click', () => {
+    if (state.busy || state.challenge || state.level?.template !== 'space') return;
+    const challenge = state.meta.spaceRepairChallenge;
+    if (!challenge) return;
+    state.challenge = {
+      level: state.level, baseJobId: state.baseJobId, sampleId: state.sampleId,
+      source: state.source, prompt: promptField.value, seed: autoplay.getSeed(),
+      diff: el('diffPanel').hidden ? null : state.diff, result: state.result,
+    };
+    autoplay.setSeed(challenge.seed);
+    applySpaceOption(challenge.level, '验证挑战', challenge.level.title);
+  });
+
+  el('exitRepairChallenge').addEventListener('click', () => {
+    if (state.busy || !state.challenge) return;
+    const original = state.challenge;
+    state.challenge = null;
+    state.baseJobId = original.baseJobId;
+    state.sampleId = original.sampleId;
+    state.numeric = null;
+    el('template').value = 'space';
+    updateTemplateUi();
+    autoplay.setSeed(original.seed);
+    play(original.level, original.source.label, original.source.kind);
+    state.result = original.result;
+    if (original.diff) renderDiff(original.diff.before, original.diff.after, original.diff.origin, original.diff.adjustments);
+    else el('diffPanel').hidden = true;
+    setDraft(original.prompt);
+    setStatus('已返回进入挑战前的关卡和草稿。', 'ok');
+  });
 
   function initSpaceOptions(meta) {
     for (const [id, label] of Object.entries(meta.spaceVisuals)) {
@@ -496,6 +565,7 @@
     for (const c of el('taskChips').querySelectorAll('.chip')) c.disabled = v;
     for (const button of suggestions.children) button.disabled = v;
     autoplay.setBusy(v);
+    syncChallengeControls();
   }
 
   goBtn.addEventListener('click', async () => {

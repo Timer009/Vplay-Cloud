@@ -1,8 +1,11 @@
 import './space.js?v=fs06';
+import { SPACE_LIMITS, normalizeSpaceLevel } from './space-rules.js?v=fs07';
 
 const engine = globalThis.VplaySpace;
 const FRAME_SECONDS = 1 / 60;
 export const MAX_FRAMES = 5400;
+export const MAX_REPAIR_FRAMES = 24000;
+const MAX_CANDIDATES = 10;
 const WALL_MS = 6000;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -20,7 +23,7 @@ function control(telemetry, level) {
   return { left: angleError < -0.018, right: angleError > 0.018, thrust: telemetry.vy > targetVy + 0.15 };
 }
 
-export function runAutoplay(level, seed, maxFrames = MAX_FRAMES) {
+export function runAutoplay(level, seed, maxFrames = MAX_FRAMES, deadline = performance.now() + WALL_MS) {
   const result = { seed, build: engine?.build, frames: 0, telemetry: null };
   if (level?.template !== 'space' || !engine?.mountSimulation) {
     return { ...result, status: 'SKIPPED', reason: '当前模板或游戏引擎版本不支持规则验证。' };
@@ -30,7 +33,6 @@ export function runAutoplay(level, seed, maxFrames = MAX_FRAMES) {
     return { ...result, status: 'ERROR', reason: '关卡快照或种子无效。' };
   }
 
-  const deadline = performance.now() + WALL_MS;
   const frameLimit = Math.min(MAX_FRAMES, maxFrames);
   let conclusion;
   try {
@@ -59,9 +61,67 @@ export function runAutoplay(level, seed, maxFrames = MAX_FRAMES) {
   }
 }
 
+// FS04 (18a1196) single-parameter neighborhood, small changes before large ones.
+export function repairCandidates(level) {
+  const candidates = [];
+  for (const step of [1, 2]) {
+    const values = {
+      gravity: level.gravity - 5 * step,
+      thrust: level.thrust + 10 * step,
+      fuel: level.fuel + 20 * step,
+      padWidth: level.padWidth + 40 * step,
+      wind: Math.sign(level.wind) * Math.max(0, Math.abs(level.wind) - 2 * step),
+    };
+    for (const [key, value] of Object.entries(values)) {
+      const after = Number(value.toFixed(2));
+      const before = level[key];
+      const [min, max] = SPACE_LIMITS[key];
+      if (after === before || after < min || after > max || candidates.some(c => c.key === key && c.after === after)) continue;
+      candidates.push({ key, before, after });
+    }
+  }
+  return candidates;
+}
+
+export function runRepair(level, seed, maxFrames = MAX_REPAIR_FRAMES) {
+  const result = { seed, build: engine?.build, attempted: 0, frames: 0 };
+  const deadline = performance.now() + WALL_MS;
+  const frameLimit = Math.min(maxFrames, MAX_REPAIR_FRAMES);
+  let base;
+  try {
+    base = normalizeSpaceLevel(level);
+    if (!engine?.mountSimulation || !Number.isInteger(seed) || seed < 1 || seed > 2147483647) throw new Error();
+  } catch {
+    return { ...result, status: 'ERROR', reason: '关卡快照、种子或验证引擎无效。' };
+  }
+
+  let incomplete = false;
+  for (const change of repairCandidates(base).slice(0, MAX_CANDIDATES)) {
+    if (result.frames >= frameLimit || performance.now() >= deadline) {
+      return { ...result, status: 'TIMEOUT', reason: '已达到搜索的总帧数或时间上限。' };
+    }
+    const next = normalizeSpaceLevel({ ...base, [change.key]: change.after });
+    const verification = runAutoplay(next, seed, frameLimit - result.frames, deadline);
+    result.attempted++;
+    result.frames += verification.frames;
+    if (performance.now() >= deadline) {
+      return { ...result, status: 'TIMEOUT', reason: '已达到搜索的时间上限。' };
+    }
+    if (verification.status === 'PASS') return { ...result, status: 'FOUND', change, verification };
+    if (verification.status === 'ERROR' || verification.status === 'SKIPPED') {
+      return { ...result, status: 'ERROR', reason: verification.reason };
+    }
+    incomplete ||= verification.status === 'TIMEOUT';
+  }
+  return incomplete
+    ? { ...result, status: 'TIMEOUT', reason: '候选复跑未全部完成。' }
+    : { ...result, status: 'NO_SOLUTION', reason: '本轮未找到通过复跑的单参数修正。' };
+}
+
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) {
   globalThis.onmessage = ({ data }) => {
-    globalThis.postMessage(runAutoplay(data?.level, data?.seed));
+    globalThis.postMessage(data?.type === 'repair'
+      ? runRepair(data.level, data.seed) : runAutoplay(data?.level, data?.seed));
     globalThis.close();
   };
 }
